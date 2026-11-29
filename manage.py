@@ -2,9 +2,16 @@
 # vim: sw=4:ts=4:expandtab
 
 """ A script to manage development tasks """
+import inspect
 from os import path as p
 from subprocess import call, check_call, CalledProcessError
-from manager import Manager
+
+# manage.py (the `manager` package) still calls inspect.getargspec, which was
+# removed in Python 3.11
+if not hasattr(inspect, "getargspec"):
+    inspect.getargspec = lambda func: inspect.getfullargspec(func)[:4]
+
+from manager import Manager  # noqa: E402
 
 manager = Manager()
 BASEDIR = p.dirname(__file__)

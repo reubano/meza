@@ -679,7 +679,14 @@ def _read_mdb_table(
     sanitize = kwargs.pop("sanitize", None)
     dedupe = kwargs.pop("dedupe", False)
     table = table or check_output(args).splitlines()[0]
-    pkwargs = {"stdout": PIPE, "bufsize": 1, "universal_newlines": True}
+    encoding = kwargs.pop("encoding", None) or "utf-8"
+    pkwargs = {
+        "stdout": PIPE,
+        "bufsize": 1,
+        "universal_newlines": True,
+        "encoding": encoding,
+        "errors": "replace",
+    }
 
     # https://stackoverflow.com/a/2813530/408556
     # https://stackoverflow.com/a/17698359/408556
@@ -714,6 +721,8 @@ def read_mdb(filepath, table=None, **kwargs):
         sanitize (bool): Underscorify and lowercase field names (default: False).
         dedupe (bool): Deduplicate field names (default: False).
         ignorecase (bool): Treat file name as case insensitive (default: true).
+        encoding (str): Output character encoding (default: utf-8). Undecodable
+            bytes are replaced.
         kwargs (Any): Keyword arguments that are passed to the csv reader.
 
     Yields:

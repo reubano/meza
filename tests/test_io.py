@@ -3,8 +3,6 @@
 
 from __future__ import annotations
 
-Provides main unit tests.
-"""
 import itertools as it
 import shutil
 import warnings
@@ -36,7 +34,7 @@ logger = gogo.Gogo(__name__, monolog=True).logger  # pylint: disable=C0103
 
 
 def setup_module():
-    """site initialization"""
+    """Site initialization."""
     global __INITIALIZED__  # pylint: disable=global-statement
     __INITIALIZED__ = True
     print("Site Module Setup\n")
@@ -49,7 +47,7 @@ class TestReader:
 
 
 class TestIterStringIO:
-    """Unit tests for IterStringIO"""
+    """Unit tests for IterStringIO."""
 
     def setup_method(self):
         self.phrase = io.IterStringIO(iter("Hello World"))
@@ -57,7 +55,7 @@ class TestIterStringIO:
         self.ints = io.IterStringIO("0123456789", 5)
 
     def test_lines(self):
-        """Test for reading lines"""
+        """Test for reading lines."""
         assert bytearray(b"Hello") == self.phrase.read(5)
         self.phrase.write(iter("ly person"))
         assert bytearray(b" Worldly") == self.phrase.read(8)
@@ -79,7 +77,7 @@ class TestIterStringIO:
         assert bytearray(b"line three") == lines[2]
 
     def test_seeking(self):
-        """Test for seeking a file"""
+        """Test for seeking a file."""
         assert bytearray(b"01234") == self.ints.read(5)
         self.ints.seek(0)
         assert bytearray(b"0") == self.ints.read(1)
@@ -109,7 +107,7 @@ class TestIterStringIO:
 
 
 class TestUnicodeReader:
-    """Unit tests for unicode support"""
+    """Unit tests for unicode support."""
 
     def setup_method(self):
         self.cls_initialized = False
@@ -119,21 +117,21 @@ class TestUnicodeReader:
         self.row4 = {"a": "4", "b": "5", "c": "ñ"}
 
     def test_utf8(self):
-        """Test for reading utf-8 files"""
+        """Test for reading utf-8 files."""
         filepath = p.join(io.DATA_DIR, "utf8.csv")
         records = io.read_csv(filepath, sanitize=True)
         assert self.row1 == next(records)
         assert self.row3 == next(records)
 
     def test_latin(self):
-        """Test for reading latin-1 files"""
+        """Test for reading latin-1 files."""
         filepath = p.join(io.DATA_DIR, "latin1.csv")
         records = io.read_csv(filepath, encoding="latin-1")
         assert self.row1 == next(records)
         assert self.row2 == next(records)
 
     def test_windows(self):
-        """Test for reading windows-1252 files"""
+        """Test for reading windows-1252 files."""
         filepath = p.join(io.DATA_DIR, "windows1252.csv")
 
         # based on my testing, when excel for mac saves a csv file as
@@ -144,35 +142,35 @@ class TestUnicodeReader:
         assert self.row4 == next(records)
 
     def test_iso(self):
-        """Test for reading iso-8859-1 files"""
+        """Test for reading iso-8859-1 files."""
         filepath = p.join(io.DATA_DIR, "iso88591.csv")
         records = io.read_csv(filepath, encoding="iso-8859-1")
         assert self.row1 == next(records)
         assert self.row2 == next(records)
 
     def test_utf16_big(self):
-        """Test for reading utf-16BE files"""
+        """Test for reading utf-16BE files."""
         filepath = p.join(io.DATA_DIR, "utf16_big.csv")
         records = io.read_csv(filepath, encoding="utf-16-be")
         assert self.row1 == next(records)
         assert self.row3 == next(records)
 
     def test_utf16_little(self):
-        """Test for reading utf-16LE files"""
+        """Test for reading utf-16LE files."""
         filepath = p.join(io.DATA_DIR, "utf16_little.csv")
         records = io.read_csv(filepath, encoding="utf-16-le")
         assert self.row1 == next(records)
         assert self.row3 == next(records)
 
     def test_bytes_encoding_detection_latin(self):
-        """Test for detecting the encoding of a latin-1 bytes file"""
+        """Test for detecting the encoding of a latin-1 bytes file."""
         filepath = p.join(io.DATA_DIR, "latin1.csv")
         records = io.read_csv(filepath, mode="rb")
         assert self.row1 == next(records)
         assert self.row2 == next(records)
 
     def test_wrong_encoding_detection_latin(self):
-        """Test for detecting the encoding of a latin-1 file opened in ascii"""
+        """Test for detecting the encoding of a latin-1 file opened in ascii."""
         filepath = p.join(io.DATA_DIR, "latin1.csv")
         records = io.read_csv(filepath, encoding="ascii")
         assert self.row1 == next(records)
@@ -180,7 +178,7 @@ class TestUnicodeReader:
 
     @pytest.mark.xfail("platform.system() == 'Windows'", reason="#56")
     def test_bytes_encoding_detection_windows(self):
-        """Test for detecting the encoding of a windows-1252 bytes file"""
+        """Test for detecting the encoding of a windows-1252 bytes file."""
         filepath = p.join(io.DATA_DIR, "windows1252.csv")
         records = io.read_csv(filepath, mode="rb")
         assert self.row1 == next(records)
@@ -188,14 +186,14 @@ class TestUnicodeReader:
 
     @pytest.mark.xfail("platform.system() == 'Windows'", reason="#56")
     def test_wrong_encoding_detection_windows(self):
-        """Test for detecting the encoding of a windows file opened in ascii"""
+        """Test for detecting the encoding of a windows file opened in ascii."""
         filepath = p.join(io.DATA_DIR, "windows1252.csv")
         records = io.read_csv(filepath, encoding="ascii")
         assert self.row1 == next(records)
         assert self.row4 == next(records)
 
     def test_kwargs(self):
-        """Test for passing kwargs while reading csv files"""
+        """Test for passing kwargs while reading csv files."""
         filepath = p.join(io.DATA_DIR, "utf8.csv")
         kwargs = {"delimiter": ","}
         records = io.read_csv(filepath, **kwargs)
@@ -203,7 +201,7 @@ class TestUnicodeReader:
 
 
 class TestInput:
-    """Unit tests for reading files"""
+    """Unit tests for reading files."""
 
     def setup_method(self):
         self.cls_initialized = False
@@ -232,7 +230,7 @@ class TestInput:
         }
 
     def test_newline_json(self):  # pylint: disable=R0201
-        """Test for reading newline delimited JSON files"""
+        """Test for reading newline delimited JSON files."""
         expected = {
             "sepal_width": "3.5",
             "petal_width": "0.2",
@@ -251,7 +249,7 @@ class TestInput:
         assert {"a": 2, "b": 3} == next(records)
 
     def test_xls(self):
-        """Test for reading excel files"""
+        """Test for reading excel files."""
         filepath = p.join(io.DATA_DIR, "test.xlsx")
         records = io.read_xls(filepath, sanitize=True, sheet=0)
         assert self.sheet0 == next(records)
@@ -498,7 +496,7 @@ class TestInput:
             assert self.sheet0 == next(records)
 
     def test_csv(self):
-        """Test for reading csv files"""
+        """Test for reading csv files."""
         filepath = p.join(io.DATA_DIR, "no_header_row.csv")
         records = io.read_csv(filepath, has_header=False)
         expected = {"column_1": "1", "column_2": "2", "column_3": "3"}
@@ -524,7 +522,7 @@ class TestInput:
         assert expected == next(records)
 
     def test_csv_last_row(self):
-        """Test for reading csv files with last_row option"""
+        """Test for reading csv files with last_row option."""
         filepath = p.join(io.DATA_DIR, "iris.csv")
         expected = {
             "sepal_width": "3.5",
@@ -547,7 +545,7 @@ class TestInput:
         assert 100 == len(records)
 
     def test_dbf(self):  # pylint: disable=R0201
-        """Test for reading dbf files"""
+        """Test for reading dbf files."""
         filepath = p.join(io.DATA_DIR, "test.dbf")
 
         with open(filepath, "rb") as f:
@@ -653,7 +651,7 @@ class TestInput:
         assert [None] == list(io.read_mdb("file.mdb"))
 
     def test_vertical_table(self):  # pylint: disable=R0201
-        """Test for reading a vertical html table"""
+        """Test for reading a vertical html table."""
         filepath = p.join(io.DATA_DIR, "vertical_table.html")
         records = io.read_html(filepath, vertical=True)
         assert "See IBM products" == next(records)["Products"]
@@ -663,7 +661,7 @@ class TestInput:
             next(records)
 
     def test_excel_html_export(self):  # pylint: disable=R0201
-        """Test for reading an html table exported from excel"""
+        """Test for reading an html table exported from excel."""
         filepath = p.join(io.DATA_DIR, "test.htm")
         records = io.read_html(filepath, sanitize=True, first_row_as_header=True)
 
@@ -677,7 +675,7 @@ class TestInput:
         assert expected == next(records)
 
     def test_get_reader(self):  # pylint: disable=R0201
-        """Test for reading a file via the reader selector"""
+        """Test for reading a file via the reader selector."""
         assert callable(io.get_reader("csv"))
 
         with pytest.raises(KeyError):
@@ -685,7 +683,7 @@ class TestInput:
 
     @pytest.mark.xfail("platform.system() == 'Windows'", reason="#56")
     def test_opened_files(self):
-        """Test for reading open files"""
+        """Test for reading open files."""
         filepath = p.join(io.DATA_DIR, "test.csv")
 
         with open(filepath, encoding="utf-8") as f:
@@ -734,7 +732,7 @@ class TestInput:
 
 
 class TestUrlopen:
-    """Unit tests for reading files with urlopen"""
+    """Unit tests for reading files with urlopen."""
 
     def setup_method(self):
         self.cls_initialized = False
@@ -743,7 +741,7 @@ class TestUrlopen:
 
     @pytest.mark.xfail("platform.system() == 'Windows'", reason="#56")
     def test_urlopen_utf8(self):
-        """Test for reading utf-8 files"""
+        """Test for reading utf-8 files."""
         filepath = p.join(io.DATA_DIR, "utf8.csv")
 
         with closing(urlopen(f"file://{filepath}")) as response:
@@ -754,7 +752,7 @@ class TestUrlopen:
 
     @pytest.mark.xfail("platform.system() == 'Windows'", reason="#56")
     def test_urlopen_latin1(self):
-        """Test for reading latin-1 files"""
+        """Test for reading latin-1 files."""
         filepath = p.join(io.DATA_DIR, "latin1.csv")
 
         with closing(urlopen(f"file://{filepath}")) as response:
@@ -772,7 +770,7 @@ class TestUrlopen:
 
 
 class TestBytes:
-    """Unit tests for reading byte streams"""
+    """Unit tests for reading byte streams."""
 
     def setup_method(self):
         self.cls_initialized = False
@@ -788,7 +786,7 @@ class TestBytes:
         }
 
     def test_bytes_io(self):
-        """Test for reading BytesIO"""
+        """Test for reading BytesIO."""
         with open(p.join(io.DATA_DIR, "utf8.csv"), "rb") as f:
             b = BytesIO(f.read())
             records = io.read_csv(b, sanitize=True)
@@ -796,14 +794,14 @@ class TestBytes:
             assert self.row2 == next(records)
 
     def test_bytes(self):
-        """Test for reading bytes mode opened file"""
+        """Test for reading bytes mode opened file."""
         with open(p.join(io.DATA_DIR, "test.csv"), "rb") as f:
             records = io.read_csv(f, sanitize=True)
             assert self.sheet0_alt == next(records)
 
 
 class TestGeoJSON:
-    """Unit tests for reading GeoJSON"""
+    """Unit tests for reading GeoJSON."""
 
     def setup_method(self):
         self.cls_initialized = False
@@ -820,7 +818,7 @@ class TestGeoJSON:
         self.filepaths = [p.join(io.DATA_DIR, fname.format(n)) for n in names]
 
     def test_geojson(self):
-        """Test for reading GeoJSON files"""
+        """Test for reading GeoJSON files."""
         expected = {
             "id": 6635402,
             "iso3": "ABW",
@@ -842,7 +840,7 @@ class TestGeoJSON:
             assert record["lat"] == record["lat"]
 
     def test_geojson_with_key(self):
-        """Test for reading GeoJSON files with a key"""
+        """Test for reading GeoJSON files with a key."""
         for filepath in self.filepaths:
             records = io.read_geojson(filepath)
             f = cv.records2geojson(records, key="id")
@@ -868,7 +866,7 @@ class TestGeoJSON:
                     assert 2 == len(geometry["coordinates"][0][0])
 
     def test_geojson_with_crs(self):
-        """Test for reading GeoJSON files with CRS"""
+        """Test for reading GeoJSON files with CRS."""
         records = io.read_geojson(self.filepath)
         f = cv.records2geojson(records, crs="EPSG:4269")
         geojson = loads(f.read())
@@ -879,11 +877,11 @@ class TestGeoJSON:
 
 
 class TestOutput:
-    """Unit tests for writing files"""
+    """Unit tests for writing files."""
 
     @responses.activate  # pylint: disable=E1101
     def test_write(self):  # pylint: disable=R0201
-        """Test for writing to a file"""
+        """Test for writing to a file."""
         url = "http://google.com"
         body = '<!doctype html><html itemtype="http://schema.org/page">'
         content1 = StringIO("Iñtërnâtiônàližætiøn")

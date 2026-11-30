@@ -3,8 +3,6 @@
 
 from __future__ import annotations
 
-Provides main unit tests.
-"""
 import itertools as it
 
 from datetime import date
@@ -20,14 +18,14 @@ from meza import process as pr, stats, fntools as ft
 
 
 def setup_module():
-    """site initialization"""
+    """Site initialization."""
     global initialized
     initialized = True
     print("Site Module Setup\n")
 
 
 class Test:
-    """docstring"""
+    """docstring."""
 
     def test_typecast(self):
         records = [{"float": "1.5"}]

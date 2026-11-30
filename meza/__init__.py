@@ -1,15 +1,10 @@
 #!/usr/bin/env python
 # vim: sw=4:ts=4:expandtab
 
-"""
-meza
-~~~~
-
-Provides methods for reading and processing data from tabular formatted files
+"""Provides methods for reading and processing data from tabular formatted files.
 
 Attributes:
-    CURRENCIES [tuple(unicode)]: Currency symbols to remove from decimal
-        strings.
+    CURRENCIES [tuple(unicode)]: Currency symbols to remove from decimal strings.
     ENCODING (str): Default file encoding.
     NULL_YEAR (int): Year to be consider null
     NULL_TIME (str): ISO format time to be consider null

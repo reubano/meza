@@ -1,11 +1,7 @@
 #!/usr/bin/env python
 # vim: sw=4:ts=4:expandtab
 
-"""
-meza.fntools
-~~~~~~~~~~~~
-
-Provides methods for functional manipulation of content
+"""Provides methods for functional manipulation of content.
 
 Examples:
     basic usage::
@@ -26,6 +22,7 @@ Attributes:
     SQLITE_TYPE (dict): Python to sqlite type lookup table
     ARRAY_NULL_TYPE (dict): None to array.array type lookup table
 """
+
 import sys
 import itertools as it
 import operator
@@ -120,16 +117,20 @@ logger = gogo.Gogo(__name__, monolog=True).logger
 
 
 class Objectify:
-    """Creates an object with dynamically set attributes. Useful
-    for accessing the kwargs of a function as attributes.
+    """Creates an object with dynamically set attributes.
+
+    Useful for accessing the kwargs of a function as attributes.
     """
 
     def __init__(self, kwargs, func=None, **defaults):
-        """Objectify constructor
+        """Objectify constructor.
 
         Args:
             kwargs (dict): The attributes to set
-            defaults (dict): The default attributes
+
+        Kwargs:
+            func (func): Applied to values that are accessed by key (default: None).
+            defaults (Any): The default attributes
 
         Examples:
             >>> kwargs = {'key_1': 1, 'key_2': 2}
@@ -195,7 +196,7 @@ class Objectify:
 
 
 class Andand:
-    """A Ruby inspired null soaking object
+    """A Ruby inspired null soaking object.
 
     Examples:
         >>> kwargs = {'key': 'value'}
@@ -250,8 +251,10 @@ class CustomEncoder(JSONEncoder):
 
 
 class SleepyDict(dict):
-    """A dict like object that sleeps for a specified amount of time before
-    returning a key or during truth value testing
+    """A dict like object that sleeps before returning a key.
+
+    It sleeps for a specified amount of time before returning a key or during truth
+    value testing.
     """
 
     def __init__(self, *args, **kwargs):
@@ -268,7 +271,7 @@ class SleepyDict(dict):
 
 
 def underscorify(content):
-    """Slugifies elements of an array with underscores
+    """Slugifies elements of an array with underscores.
 
     Args:
         content (Iter[str]): the content to clean
@@ -289,10 +292,10 @@ def underscorify(content):
 
 
 def get_ext(path):
-    """Gets a file (local)
+    """Gets a file (local).
 
     Args:
-        content (Iter[str]): the content to dedupe
+        path (str): The file path.
 
     Returns:
         (generator): the deduped content
@@ -326,7 +329,7 @@ def get_dtype(_type, dialect="array"):
 
 
 def dedupe(content):
-    """Deduplicates elements of an array
+    """Deduplicates elements of an array.
 
     Args:
         content (Iter[str]): the content to dedupe
@@ -335,8 +338,7 @@ def dedupe(content):
         (generator): the deduped content
 
     Examples:
-        >>> list(dedupe(['field', 'field', 'field'])) == [
-        ...     'field', 'field_2', 'field_3']
+        >>> list(dedupe(['field', 'field', 'field'])) == ['field', 'field_2', 'field_3']
         True
     """
     seen = defaultdict(int)
@@ -348,7 +350,7 @@ def dedupe(content):
 
 
 def mreplace(content, replacements):
-    """Performs multiple string replacements on content
+    """Performs multiple string replacements on content.
 
     Args:
         content (str): the content to perform replacements on
@@ -367,17 +369,16 @@ def mreplace(content, replacements):
 
 
 def rreplace(content, needle, replace):
-    """Recursively replaces all occurrences of needle with replace
+    """Recursively replaces all occurrences of needle with replace.
 
     Args:
-        content (Iter[str]): An iterable of strings on which to perform the
-            replacement
+        content (Iter[str]): An iterable of strings on which to perform the replacement
 
-        needle (str): the value being searched for (an iterable of strings may
-            be used to designate multiple needles)
+        needle (str): the value being searched for (an iterable of strings may be used
+            to designate multiple needles)
 
-        replace (scalar): the replacement value that replaces needle (an
-            iterable of scalars may be used to designate multiple replacements)
+        replace (scalar): the replacement value that replaces needle (an iterable of
+            scalars may be used to designate multiple replacements)
 
     Yields:
         str: replaced content
@@ -395,14 +396,16 @@ def rreplace(content, needle, replace):
 
 
 def find_type(_type, content, n=0):
-    """Searches content for the nth (zero based) occurrence of a given type
-    and returns the corresponding key if successful.
+    """Searches content for the nth (zero based) occurrence of a given type.
+
+    Returns the corresponding key if successful.
 
     Args:
-        _type (str): the type of element to find (i.e. 'numeric'
-            or 'string')
-
+        _type (str): the type of element to find (i.e. 'numeric' or 'string')
         content (Iter[str]): the content to search
+
+    Kwargs:
+        n (int): Which occurrence to find (zero based, default: 0).
 
     Returns:
         int: Index of the found element or -1 on failure
@@ -433,8 +436,13 @@ def strip(value, thousand_sep=",", decimal_sep="."):
 
     Args:
         value (str): The string to parse.
+
+    Kwargs:
         thousand_sep (char): thousand's separator (default: ',')
         decimal_sep (char): decimal separator (default: '.')
+
+    Returns:
+        str: The stripped value
 
     Examples:
         >>> strip('$123.45') == '123.45'
@@ -442,8 +450,6 @@ def strip(value, thousand_sep=",", decimal_sep="."):
         >>> strip('123€') == '123'
         True
 
-    Returns:
-        str: The stripped value
     """
     currencies = zip(CURRENCIES, it.repeat(""))
     separators = [(thousand_sep, ""), (decimal_sep, ".")]
@@ -457,15 +463,14 @@ def strip(value, thousand_sep=",", decimal_sep="."):
 
 
 def is_numeric(content, thousand_sep=",", decimal_sep=".", **kwargs):
-    """Determines whether or not content can be converted into a number
+    """Determines whether or not content can be converted into a number.
 
     Args:
         content (scalar): the content to analyze
-        thousand_sep (char): thousand's separator (default: ',')
-        decimal_sep (char): decimal separator (default: '.')
-        kwargs (dict): Keyword arguments passed to the search function
 
     Kwargs:
+        thousand_sep (char): thousand's separator (default: ',')
+        decimal_sep (char): decimal separator (default: '.')
         strip_zeros (bool): Remove leading zeros (default: False)
 
     Examples:
@@ -502,10 +507,12 @@ def is_numeric(content, thousand_sep=",", decimal_sep=".", **kwargs):
 
 
 def is_int(content, strip_zeros=False, thousand_sep=",", decimal_sep="."):
-    """Determines whether or not content can be converted into an int
+    """Determines whether or not content can be converted into an int.
 
     Args:
         content (scalar): the content to analyze
+
+    Kwargs:
         strip_zeros (bool): Remove leading zeros (default: False)
         thousand_sep (char): thousand's separator (default: ',')
         decimal_sep (char): decimal separator (default: '.')
@@ -529,10 +536,12 @@ def is_int(content, strip_zeros=False, thousand_sep=",", decimal_sep="."):
 
 
 def is_bool(content, trues=None, falses=None):
-    """Determines whether or not content can be converted into a bool
+    """Determines whether or not content can be converted into a bool.
 
     Args:
         content (scalar): the content to analyze
+
+    Kwargs:
         trues (Seq[str]): Values to consider True.
         falses (Seq[str]): Values to consider False.
 
@@ -561,10 +570,12 @@ def is_bool(content, trues=None, falses=None):
 
 
 def is_null(content, nulls=None, blanks_as_nulls=False):
-    """Determines whether or not content can be converted into a null
+    """Determines whether or not content can be converted into a null.
 
     Args:
         content (scalar): the content to analyze
+
+    Kwargs:
         nulls (Seq[str]): Values to consider null.
         blanks_as_nulls (bool): Treat empty strings as null (default: False).
 
@@ -592,15 +603,17 @@ def is_null(content, nulls=None, blanks_as_nulls=False):
 
 
 def dfilter(content, blacklist=None, inverse=False):
-    """Filters content
+    """Filters content.
 
     Args:
         content (dict): The content to filter
+
+    Kwargs:
         blacklist (Seq[str]): The fields to remove (default: None)
         inverse (bool): Keep fields instead of removing them (default: False)
 
-    See also:
-        `meza.process.cut`
+    See Also:
+        - `meza.process.cut`
 
     Returns:
         dict: The filtered content
@@ -620,7 +633,7 @@ def dfilter(content, blacklist=None, inverse=False):
 
 
 def byte(content):
-    """Creates a bytearray from a string or iterable of characters
+    """Creates a bytearray from a string or iterable of characters.
 
     Args:
         content (Iter[char]): A string or iterable of characters
@@ -647,16 +660,17 @@ def byte(content):
 
 
 def chunk(content, chunksize=None, start=0, stop=None):
-    """Groups data into chunks each with (at most) `chunksize` items
+    """Groups data into chunks each with (at most) `chunksize` items.
+
     http://stackoverflow.com/a/22919323/408556
 
     Args:
         content (obj): File like object, iterable response, or iterable.
-        chunksize (Optional[int]): Number of bytes per chunk (default: 0,
-            i.e., all).
 
-        start (Optional[int]): Starting location (zero indexed, default: 0).
-        stop (Optional[int]): Ending location (zero indexed).
+    Kwargs:
+        chunksize (int): Number of bytes per chunk (default: 0, i.e., all).
+        start (int): Starting location (zero indexed, default: 0).
+        stop (int): Ending location (zero indexed).
 
     Returns:
         Iter[List]: Chunked content.
@@ -695,7 +709,7 @@ def chunk(content, chunksize=None, start=0, stop=None):
 
 
 def get_values(narray):
-    """Obtains the raw values from a nested list of arrays
+    """Obtains the raw values from a nested list of arrays.
 
     Args:
         narray (Iter[array]): An array or (nested) iterable of arrays
@@ -727,7 +741,7 @@ def get_values(narray):
 
 
 def xmlize(content):
-    """Recursively makes elements of an array xml compliant
+    """Recursively makes elements of an array xml compliant.
 
     Args:
         content (Iter[str]): the content to clean
@@ -762,8 +776,9 @@ def afterish(content, separator=","):
 
     Args:
         content (str): The string to parse.
+
+    Kwargs:
         separator (char): Character to start counting from (default: ',').
-        exclude (char): Character to ignore from the calculation (default: '').
 
     Returns:
         int: the number of digits that appear after the separator
@@ -791,10 +806,13 @@ def afterish(content, separator=","):
 
 
 def get_separators(content):
-    """Guesses the appropriate thousandths and decimal separators
+    """Guesses the appropriate thousandths and decimal separators.
 
     Args:
         content (str): The string to parse.
+
+    Returns:
+        dict: thousandths and decimal separators
 
     Examples:
         >>> s = get_separators('$123.45')
@@ -816,8 +834,6 @@ def get_separators(content):
         >>> (s['thousand_sep'], s['decimal_sep']) == ('.', ',')
         True
 
-    Returns:
-        dict: thousandths and decimal separators
     """
     try:
         after_comma = afterish(content)
@@ -874,15 +890,15 @@ def _exact_match(*args, **_):
 
 
 def find(*args, **kwargs):
-    """Determines if there is any overlap between lists of words
+    """Determines if there is any overlap between lists of words.
 
     Args:
-        args (Iter[str]): Arguments passed to the search function
-        kwargs (dict): Keyword arguments passed to the search function
+        args (str): Arguments passed to the search function
 
     Kwargs:
         method (str or func):
         default (scalar):
+        kwargs (Any): Keyword arguments passed to the search function
 
     Returns:
         (str): the replaced content
@@ -911,35 +927,29 @@ def find(*args, **kwargs):
 
 
 def fill(previous, current, **kwargs):
-    """Fills in data of the current record with data from either a given
-    value, the value of the same column in the previous record, or the value of
-    a given column in the current record.
+    """Fills in data of the current record.
+
+    The data comes from either a given value, the value of the same column in the
+    previous record, or the value of a given column in the current record.
 
     Args:
-        previous (dict): The previous record of data whose keys are the
-            field names.
-
-        current (dict): The current record of data whose keys are the field
-            names.
-
-        kwargs (dict): Keyword arguments
+        previous (dict): The previous record of data whose keys are the field names.
+        current (dict): The current record of data whose keys are the field names.
 
     Kwargs:
-        pred (func): Receives a value and should return `True`
-            if the value should be filled. If pred is None, it returns
-            `True` for empty values (default: None).
+        pred (func): Receives a value and should return `True` if the value should be
+            filled. If pred is None, it returns `True` for empty values (default: None).
 
         value (str): Value to use to fill holes (default: None).
-        fill_key (str): The column name of the current record to use for
-            filling missing data.
+
+        fill_key (str): The column name of the current record to use for filling missing
+            data.
 
         limit (int): Max number of consecutive records to fill (default: None).
+        fields (Seq[str]): Names of the columns to fill (default: None, i.e., all).
 
-        fields (Seq[str]): Names of the columns to fill (default: None, i.e.,
-            all).
-
-        count (dict): The number of consecutive records of missing data that
-            have filled for each column.
+        count (dict): The number of consecutive records of missing data that have filled
+            for each column.
 
         blanks_as_nulls (bool): Treat empty strings as null (default: True).
 
@@ -947,8 +957,8 @@ def fill(previous, current, **kwargs):
         Tuple[str, str]: A tuple of (key, value).
         dict: The updated count.
 
-    See also:
-        `meza.process.fillempty`
+    See Also:
+        - `meza.process.fillempty`
 
     Examples:
         >>> previous = {}
@@ -1005,46 +1015,45 @@ def combine(x, y, key, value=None, pred=None, op=None, default=0):
     """Applies a binary operator to the value of an entry in two `records`.
 
     Args:
-        x (dict): First record. Row of data whose keys are the field names.
-            E.g., result from from calling next() on the output of any
-            `meza.io` read function.
+        x (dict): First record. Row of data whose keys are the field names. E.g., result
+            from from calling next() on the output of any `meza.io` read function.
 
-        y (dict): Second record. Row of data whose keys are the field names.
-            E.g., result from from calling next() on the output of any
-            `meza.io` read function.
+        y (dict): Second record. Row of data whose keys are the field names. E.g.,
+            result from from calling next() on the output of any `meza.io` read
+            function.
 
         key (str): Current key.
-        value (Optional[scalar]): The 2nd record's value of the given `key`.
 
-        pred (func): Value of the `key` to combine. Can optionally
-            be a function which receives `key` and should return `True`
-            if the values from both records should be combined. Can optionally
-            be a keyfunc which receives the 2nd record and should return the
-            value that `value` needs to equal in order to be combined.
+    Kwargs:
+        value (scalar): The 2nd record's value of the given `key`.
 
-            If `key` occurs in both records and isn't combined, it will be
+        pred (func): Value of the `key` to combine. Can optionally be a function which
+            receives `key` and should return `True` if the values from both records
+            should be combined. Can optionally be a keyfunc which receives the 2nd
+            record and should return the value that `value` needs to equal in order to
+            be combined. If `key` occurs in both records and isn't combined, it will be
             overwritten by the 2nd record. Requires that `op` is set.
 
-        op (func): Receives a list of the 2 values from the records and should
-            return the combined value. Common operators are `sum`, `min`,
-            `max`, etc. Requires that `pred` is set. If a key is not
-            present in a record, the value from `default` will be used.
+        op (func): Receives a list of the 2 values from the records and should return
+            the combined value. Common operators are `sum`, `min`, `max`, etc. Requires
+            that `pred` is set. If a key is not present in a record, the value from
+            `default` will be used.
 
-        default (int or str): default value to use in `op` for missing keys
-            (default: 0).
+        default (int or str): default value to use in `op` for missing keys (default:
+            0).
 
     Returns:
         (scalar): the combined value
 
-    See also:
-        `meza.process.merge`
+    See Also:
+        - `meza.process.merge`
 
     Examples:
         >>> records = [
         ...     {'a': 'item', 'amount': 200},
         ...     {'a': 'item', 'amount': 300},
-        ...     {'a': 'item', 'amount': 400}]
-        ...
+        ...     {'a': 'item', 'amount': 400},
+        ... ]
         >>> x, y = records[0], records[1]
         >>> combine(x, y, 'a', pred='amount', op=sum) == 'item'
         True
@@ -1070,13 +1079,14 @@ def combine(x, y, key, value=None, pred=None, op=None, default=0):
 
 
 def flatten(record, prefix=None):
-    """Recursively flattens a nested record by pre-pending the parent field
-    name to the children field names.
+    """Recursively flattens a nested record.
+
+    Prepends the parent field name to the children field names.
 
     Args:
-        record (dict): The record to flattens whose keys are the field
-            names.
+        record (dict): The record to flattens whose keys are the field names.
 
+    Kwargs:
         prefix (str): String to prepend to all children (default: None)
 
     Yields:
@@ -1097,7 +1107,6 @@ def flatten(record, prefix=None):
         ...     'parent_b_child_3': 3,
         ...     'parent_c': 'no child',
         ... }
-        ...
         True
         >>> dict(flatten(record, 'flt')) == {
         ...     'flt_parent_a_child_1': 1,
@@ -1120,11 +1129,11 @@ def flatten(record, prefix=None):
 
 
 def remove_keys(record, *args, whitelist=False):
-    """Remove keys from a dict and return new dict
+    """Removes keys from a dict and returns a new dict.
 
     Args:
         record (dict): The dict to remove keys from
-        args (List[str]): The keys to remove
+        args (str): The keys to remove
 
     Kwargs:
         whitelist (bool): Select keys instead of removing them
@@ -1154,7 +1163,7 @@ def remove_keys(record, *args, whitelist=False):
 
 
 def listize(item):
-    """Create a listlike object from an item
+    """Creates a listlike object from an item.
 
     Args:
         item (dict): The object to convert
@@ -1163,14 +1172,14 @@ def listize(item):
         Seq: Item as a listlike object
 
     Examples:
-    >>> listize(x for x in range(3))  # doctest: +ELLIPSIS
-    <generator object <genexpr> at 0x...>
-    >>> listize([x for x in range(3)])
-    [0, 1, 2]
-    >>> listize(iter(x for x in range(3)))  # doctest: +ELLIPSIS
-    <generator object <genexpr> at 0x...>
-    >>> listize(range(3))
-    range(0, 3)
+        >>> listize(x for x in range(3))  # doctest: +ELLIPSIS
+        <generator object <genexpr> at 0x...>
+        >>> listize([x for x in range(3)])
+        [0, 1, 2]
+        >>> listize(iter(x for x in range(3)))  # doctest: +ELLIPSIS
+        <generator object <genexpr> at 0x...>
+        >>> listize(range(3))
+        range(0, 3)
     """
     if hasattr(item, "keys"):
         listlike = False
@@ -1182,11 +1191,13 @@ def listize(item):
 
 
 def def_itemgetter(attr, default=None):
-    """like operator.itemgetter but fills in missing keys with a default value
+    """Like operator.itemgetter but fills in missing keys with a default value.
 
     Args:
-        attr (str):
-        default (scalar):
+        attr (str): The key to get.
+
+    Kwargs:
+        default (scalar): The value to use for missing keys (default: None).
 
     Examples:
         >>> records = [{'key': 1}, {'key': 3}, {'value': 3}]
@@ -1202,15 +1213,17 @@ def def_itemgetter(attr, default=None):
 
 
 def op_everseen(iterable, key=None, pad=False, op="lt"):
-    """List min/max/equal... elements, preserving order. Remember all
-    elements ever seen.
+    """Lists min/max/equal... elements, preserving order.
 
-    >>> list(op_everseen([4, 6, 3, 8, 2, 1]))
-    [4, 3, 2, 1]
-    >>> op = operator.itemgetter(1)
-    >>> seen = op_everseen([('a', 6), ('b', 4), ('c', 8)], op)
-    >>> list(seen) == [('a', 6), ('b', 4)]
-    True
+    Remembers all elements ever seen.
+
+    Examples:
+        >>> list(op_everseen([4, 6, 3, 8, 2, 1]))
+        [4, 3, 2, 1]
+        >>> op = operator.itemgetter(1)
+        >>> seen = op_everseen([('a', 6), ('b', 4), ('c', 8)], op)
+        >>> list(seen) == [('a', 6), ('b', 4)]
+        True
     """
     current = None
     current_key = None
@@ -1233,12 +1246,12 @@ def op_everseen(iterable, key=None, pad=False, op="lt"):
 
 
 def fpartial(op):
-    """Takes a function that accepts 2 arguments, and returns an equivalent
-    function that accepts one iterable argument.
+    """Converts a function of 2 arguments into one that accepts an iterable.
 
-    >>> div = fpartial(operator.truediv)
-    >>> div([4, 3, 2])
-    0.6666666666666666
+    Examples:
+        >>> div = fpartial(operator.truediv)
+        >>> div([4, 3, 2])
+        0.6666666666666666
     """
     return partial(reduce, op)
 
@@ -1246,13 +1259,14 @@ def fpartial(op):
 def sum_and_count(x, y):
     """A function used for calculating the mean of a list from a reduce.
 
-    >>> from operator import truediv
+    Examples:
+        >>> from operator import truediv
 
-    >>> l = [15, 18, 2, 36, 12, 78, 5, 6, 9]
-    >>> truediv(*reduce(sum_and_count, l)) == 20.11111111111111
-    True
-    >>> truediv(*fpartial(sum_and_count)(l)) == 20.11111111111111
-    True
+        >>> l = [15, 18, 2, 36, 12, 78, 5, 6, 9]
+        >>> truediv(*reduce(sum_and_count, l)) == 20.11111111111111
+        True
+        >>> truediv(*fpartial(sum_and_count)(l)) == 20.11111111111111
+        True
     """
     try:
         summed = (x[0] + y, x[1] + 1)

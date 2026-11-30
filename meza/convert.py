@@ -1,11 +1,7 @@
 #!/usr/bin/env python
 # vim: sw=4:ts=4:expandtab
 
-"""
-meza.convert
-~~~~~~~~~~~~
-
-Provides methods for converting data structures
+"""Provides methods for converting data structures.
 
 Examples:
     basic usage::
@@ -15,6 +11,7 @@ Examples:
         >>> to_decimal('$123.45')
         Decimal('123.45')
 """
+
 import itertools as it
 import pygogo as gogo
 
@@ -47,7 +44,7 @@ logger = gogo.Gogo(__name__, monolog=True).logger
 def ctype2ext(content_type=None):
     """Converts an http content type to a file extension.
 
-    Args:
+    Kwargs:
         content_type (str): Output file path or directory.
 
     Returns:
@@ -79,7 +76,7 @@ def ctype2ext(content_type=None):
 
 
 def order_dict(content, order):
-    """Converts a dict into an OrderedDict
+    """Converts a dict into an OrderedDict.
 
     Args:
         content (dict): The content to convert.
@@ -90,7 +87,8 @@ def order_dict(content, order):
 
     Examples:
         >>> order_dict({'a': 1, 'b': 2}, ['a', 'b']) == OrderedDict(
-        ...     [('a', 1), ('b', 2)])
+        ...     [('a', 1), ('b', 2)]
+        ... )
         True
     """
     get_order = {field: pos for pos, field in enumerate(order)}
@@ -103,13 +101,14 @@ def to_bool(content, trues=None, falses=None, warn=False, **_):
 
     Args:
         content (str): The content to parse.
-        trues (Seq[str]): Values to consider True.
-        falses (Seq[str]): Values to consider Frue.
-        warn (bool): raise error if content can't be safely converted
-            (default: False)
 
-    See also:
-        `meza.process.type_cast`
+    Kwargs:
+        trues (Seq[str]): Values to consider True.
+        falses (Seq[str]): Values to consider False.
+        warn (bool): raise error if content can't be safely converted (default: False)
+
+    See Also:
+        - `meza.process.type_cast`
 
     Returns:
         bool: The parsed content.
@@ -162,13 +161,14 @@ def to_int(content, thousand_sep=",", decimal_sep=".", warn=False, **_):
 
     Args:
         content (str): The number to parse.
+
+    Kwargs:
         thousand_sep (char): thousand's separator (default: ',')
         decimal_sep (char): decimal separator (default: '.')
-        warn (bool): raise error if content can't be safely converted
-            (default: False)
+        warn (bool): raise error if content can't be safely converted (default: False)
 
-    See also:
-        `meza.process.type_cast`
+    See Also:
+        - `meza.process.type_cast`
 
     Returns:
         flt: The parsed number.
@@ -213,16 +213,17 @@ def to_float(content, thousand_sep=",", decimal_sep=".", warn=False, **_):
 
     Args:
         content (str): The number to parse.
+
+    Kwargs:
         thousand_sep (char): thousand's separator (default: ',')
         decimal_sep (char): decimal separator (default: '.')
-        warn (bool): raise error if content can't be safely converted
-            (default: False)
+        warn (bool): raise error if content can't be safely converted (default: False)
 
     Returns:
         flt: The parsed number.
 
-    See also:
-        `meza.process.type_cast`
+    See Also:
+        - `meza.process.type_cast`
 
     Examples:
         >>> to_float('$123.45')
@@ -253,25 +254,23 @@ def to_float(content, thousand_sep=",", decimal_sep=".", warn=False, **_):
 
 
 def to_decimal(content, thousand_sep=",", decimal_sep=".", **kwargs):
-    """Formats strings into decimals
+    """Formats strings into decimals.
 
     Args:
         content (str): The string to parse.
-        thousand_sep (char): thousand's separator (default: ',')
-        decimal_sep (char): decimal separator (default: '.')
-        kwargs (dict): Keyword arguments.
 
     Kwargs:
-        warn (bool): raise error if content can't be safely converted
-            (default: False)
+        thousand_sep (char): thousand's separator (default: ',')
+        decimal_sep (char): decimal separator (default: '.')
+        warn (bool): raise error if content can't be safely converted (default: False)
 
-        roundup (bool): Round up to the desired number of decimal places
-             from 5 to 9 (default: True). If False, round up from 6 to 9.
+        roundup (bool): Round up to the desired number of decimal places from 5 to 9
+            (default: True). If False, round up from 6 to 9.
 
         places (int): Number of decimal places to display (default: 2).
 
-    See also:
-        `meza.process.type_cast`
+    See Also:
+        - `meza.process.type_cast`
 
     Examples:
         >>> to_decimal('$123.45')
@@ -319,6 +318,10 @@ def _to_datetime(content, **kwargs):
     Args:
         content (str): The date to parse.
 
+    Kwargs:
+        kwargs (Any): Keyword arguments passed to `dateutil.parser.parse`, e.g.,
+            `dayfirst`.
+
     Returns:
         [tuple(str, bool)]: Tuple of the formatted date string and retry value.
 
@@ -347,10 +350,14 @@ def _to_datetime(content, **kwargs):
 
 
 def _gen_fixed_datetimes(*args, **kwargs):
-    """Fix impossible dates, e.g., 2/31/15
+    """Fixes impossible dates, e.g., 2/31/15.
 
     Args:
-        content (str): The date to parse.
+        args (str): The date strings to try parsing, in order.
+
+    Kwargs:
+        kwargs (Any): Keyword arguments passed to `dateutil.parser.parse`, e.g.,
+            `dayfirst`.
 
     Returns:
         [tuple(str, bool)]: Tuple of the formatted date string and retry value.
@@ -379,21 +386,22 @@ def to_datetime(content, dt_format=None, warn=False, **kwargs):
     Args:
         content (str): The string to parse.
 
-        dt_format (str): Date format passed to `strftime()`
-            (default: None).
+    Kwargs:
+        dt_format (str): Date format passed to `strftime()` (default: None).
+        warn (bool): raise error if content can't be safely converted (default: False)
 
-        warn (bool): raise error if content can't be safely converted
-            (default: False)
+        kwargs (Any): Keyword arguments passed to `dateutil.parser.parse`, e.g.,
+            `dayfirst`.
 
     Returns:
         obj: The datetime object or formatted datetime string.
 
-    Raise:
+    Raises:
         ValueError: if passed an invalid string
         TypeError: if passed a date/time object
 
-    See also:
-        `meza.process.type_cast`
+    See Also:
+        - `meza.process.type_cast`
 
     Examples:
         >>> fmt = '%Y-%m-%d %H:%M:%S'
@@ -444,16 +452,16 @@ def to_date(content, date_format=None, warn=False, **kwargs):
     Args:
         content (str): The string to parse.
 
+    Kwargs:
         date_format (str): Time format passed to `strftime()` (default: None).
-
-        warn (bool): raise error if content can't be safely converted
-            (default: False)
+        warn (bool): raise error if content can't be safely converted (default: False)
+        kwargs (Any): Keyword arguments passed to `to_datetime`.
 
     Returns:
         obj: The date object or formatted date string.
 
-    See also:
-        `meza.process.type_cast`
+    See Also:
+        - `meza.process.type_cast`
 
     Examples:
         >>> to_date('5/4/82')
@@ -484,15 +492,16 @@ def to_time(content, time_format=None, warn=False, **_):
 
     Args:
         content (str): The string to parse.
+
+    Kwargs:
         time_format (str): Time format passed to `strftime()` (default: None).
-        warn (bool): raise error if content can't be safely converted
-            (default: False)
+        warn (bool): raise error if content can't be safely converted (default: False)
 
     Returns:
         obj: The time object or formatted time string.
 
-    See also:
-        `meza.process.type_cast`
+    See Also:
+        - `meza.process.type_cast`
 
     Examples:
         >>> to_time('2:00 pm')
@@ -515,18 +524,19 @@ def to_time(content, time_format=None, warn=False, **_):
 
 
 def to_filepath(filepath, **kwargs):
-    r"""Creates a filepath from an online resource, i.e., linked file or
-    google sheets export.
+    r"""Creates a filepath from an online resource.
+
+    The resource may be a linked file or a google sheets export.
 
     Args:
         filepath (str): Output file path or directory.
-        kwargs: Keyword arguments.
 
     Kwargs:
         headers (dict): HTTP response headers, e.g., `r.headers`.
         name_from_id (bool): Overwrite filename with resource id.
-        resource_id (str): The resource id (required if `name_from_id` is True
-            or filepath is a google sheets export)
+
+        resource_id (str): The resource id (required if `name_from_id` is True or
+            filepath is a google sheets export)
 
     Returns:
         str: filepath
@@ -565,33 +575,41 @@ def to_filepath(filepath, **kwargs):
 
 
 def array2records(data, native=False):
-    """Converts either a numpy.recarray or a nested array.array into records
+    """Converts either a numpy.recarray or a nested array.array into records.
 
     Args:
         data (Iter[array]): The 2-D array.
 
+    Kwargs:
         native (bool): (default: False)
 
     Returns:
         Iterable of dicts
 
-    See also:
-        `meza.convert.df2records`
+    See Also:
+        - `meza.convert.df2records`
 
     Examples:
         >>> arr = [[1, 2, 3], [4, 5, 6]] if np else [(1, 4), (2, 5), (3, 6)]
         >>> data = np.array(arr, 'i4') if np else [array('i', a) for a in arr]
         >>> native = not np
         >>> next(array2records(data, native)) == {
-        ...     'column_1': 1, 'column_2': 2, 'column_3': 3}
+        ...     'column_1': 1,
+        ...     'column_2': 2,
+        ...     'column_3': 3,
+        ... }
         True
         >>> i, f, u = ['i', 'f', 'u']
         >>> data = [
         ...     array(i, [1, 2, 3]),
         ...     array(f, [1.0, 2.0, 3.0]),
-        ...     [array(u, 'one'), array(u, 'two'), array(u, 'three')]]
+        ...     [array(u, 'one'), array(u, 'two'), array(u, 'three')],
+        ... ]
         >>> next(array2records(data, True)) == {
-        ...     'column_1': 1, 'column_2': 1.0, 'column_3': 'one'}
+        ...     'column_1': 1,
+        ...     'column_2': 1.0,
+        ...     'column_3': 'one',
+        ... }
         True
     """
     textify = lambda x: x.tounicode() if x.typecode == "u" else x.tostring()
@@ -629,19 +647,17 @@ def df2records(df):
     Yields:
         dict: Record. A row of data whose keys are the field names.
 
-    See also:
-        `meza.process.array2records`
+    See Also:
+        - `meza.process.array2records`
 
     Examples:
-        >>> records = [
-        ...     {'a': 1, 'b': 2.0, 'c': 'three'},
-        ...     {'a': 4, 'b': 5.0, 'c': 'six'}]
+        >>> records = [{'a': 1, 'b': 2.0, 'c': 'three'}, {'a': 4, 'b': 5.0, 'c': 'six'}]
 
         >>> if pd:
-        ...    df = pd.DataFrame(records)
-        ...    converted = df2records(df)
+        ...     df = pd.DataFrame(records)
+        ...     converted = df2records(df)
         ... else:
-        ...    converted = iter(records)
+        ...     converted = iter(records)
 
         >>> next(converted) == {'a': 1, 'b': 2.0, 'c': 'three'}
         True
@@ -665,35 +681,36 @@ def df2records(df):
 
 
 def records2array(records, types, native=False, silent=False):
-    """Converts records into either a numpy.recarray or a nested array.array
+    """Converts records into either a numpy.recarray or a nested array.array.
 
     Args:
-        records (Iter[dict]): Rows of data whose keys are the field names.
-            E.g., output from any `meza.io` read function.
+        records (Iter[dict]): Rows of data whose keys are the field names. E.g., output
+            from any `meza.io` read function.
 
-        types (Iter[dict]):
+        types (Iter[dict]): Field types (`guess_type_by_field` or `guess_type_by_value`
+            output).
 
+    Kwargs:
         native (bool): Return a native array (default: False).
-
         silent (bool): Suppress the warning message (default: False).
 
     Returns:
         numpy.recarray
 
-    See also:
-        `meza.convert.records2df`
+    See Also:
+        - `meza.convert.records2df`
 
     Examples:
         >>> records = [{'alpha': 'aa', 'beta': 2}, {'alpha': 'bee', 'beta': 3}]
-        >>> types = [
-        ...     {'id': 'alpha', 'type': 'text'}, {'id': 'beta', 'type': 'int'}]
+        >>> types = [{'id': 'alpha', 'type': 'text'}, {'id': 'beta', 'type': 'int'}]
         >>>
         >>> arr = records2array(records, types, silent=True)
         >>> u, i = 'u', 'i'
         >>> native_resp = [
         ...     [array(u, 'alpha'), array(u, 'beta')],
         ...     [array(u, 'aa'), array(u, 'bee')],
-        ...     array(i, [2, 3])]
+        ...     array(i, [2, 3]),
+        ... ]
         >>>
         >>> if np:
         ...     arr.alpha.tolist() == ['aa', 'bee']
@@ -745,38 +762,39 @@ def records2array(records, types, native=False, silent=False):
 
 
 def records2df(records, types, native=False, silent=False):
-    """Converts records into either a pandas.DataFrame
+    """Converts records into either a pandas.DataFrame.
 
     Args:
-        records (Iter[dict]): Rows of data whose keys are the field names.
-            E.g., output from any `meza.io` read function.
+        records (Iter[dict]): Rows of data whose keys are the field names. E.g., output
+            from any `meza.io` read function.
 
-        types (Iter[dict]):
+        types (Iter[dict]): Field types (`guess_type_by_field` or `guess_type_by_value`
+            output).
 
+    Kwargs:
         native (bool): Return a native array (default: False).
-
         silent (bool): Suppress the warning message (default: False).
 
     Returns:
         numpy.recarray
 
-    See also:
-        `meza.convert.records2array`
+    See Also:
+        - `meza.convert.records2array`
 
     Examples:
         >>> records = [
         ...     {'col_1': 'alpha', 'col_2': 1.0},
-        ...     {'col_1': 'beta', 'col_2': 2.3}]
-        >>> types = [
-        ...     {'id': 'col_1', 'type': 'text'},
-        ...     {'id': 'col_2', 'type': 'float'}]
+        ...     {'col_1': 'beta', 'col_2': 2.3},
+        ... ]
+        >>> types = [{'id': 'col_1', 'type': 'text'}, {'id': 'col_2', 'type': 'float'}]
         >>> df = records2df(records, types, silent=True)
         >>> u, f = 'u', 'f'
         >>>
         >>> native_resp = [
         ...     [array(u, 'col_1'), array(u, 'col_2')],
         ...     [array(u, 'alpha'), array(u, 'beta')],
-        ...     array(f, [1.0, 2.299999952316284])]
+        ...     array(f, [1.0, 2.299999952316284]),
+        ... ]
         >>>
         >>> if pd:
         ...     columns = df.columns.tolist()
@@ -816,9 +834,10 @@ def records2csv(records, encoding=ENCODING, bom=False, skip_header=False):
     """Converts records into a csv file like object.
 
     Args:
-        records (Iter[dict]): Rows of data whose keys are the field names.
-            E.g., output from any `meza.io` read function.
+        records (Iter[dict]): Rows of data whose keys are the field names. E.g., output
+            from any `meza.io` read function.
 
+    Kwargs:
         encoding (str): File encoding (default: ENCODING constant)
         bom (bool): Add Byte order marker (default: False)
         skip_header (bool): Don't write the header (default: False)
@@ -831,15 +850,21 @@ def records2csv(records, encoding=ENCODING, bom=False, skip_header=False):
         ...     {
         ...         'usda_id': 'IRVE2',
         ...         'species': 'Iris-versicolor',
-        ...         'wikipedia_url': 'wikipedia.org/wiki/Iris_versicolor'}]
-        ...
+        ...         'wikipedia_url': 'wikipedia.org/wiki/Iris_versicolor',
+        ...     }
+        ... ]
         >>> csv_obj = records2csv(records)
         >>> set(next(csv_obj).strip().split(',')) == {
-        ...     'usda_id', 'species', 'wikipedia_url'}
+        ...     'usda_id',
+        ...     'species',
+        ...     'wikipedia_url',
+        ... }
         True
         >>> set(next(csv_obj).strip().split(',')) == {
-        ...     'IRVE2', 'Iris-versicolor',
-        ...     'wikipedia.org/wiki/Iris_versicolor'}
+        ...     'IRVE2',
+        ...     'Iris-versicolor',
+        ...     'wikipedia.org/wiki/Iris_versicolor',
+        ... }
         True
     """
     f = StringIO()
@@ -861,17 +886,18 @@ def records2json(records, **kwargs):
     """Converts records into a json file like object.
 
     Args:
-        records (Iter[dict]): Rows of data whose keys are the field names.
-            E.g., output from any `meza.io` read function.
+        records (Iter[dict]): Rows of data whose keys are the field names. E.g., output
+            from any `meza.io` read function.
 
     Kwargs:
         indent (int): Number of spaces to indent (default: None).
         newline (bool): Output newline delimited json (default: False)
         sort_keys (bool): Sort rows by keys (default: True).
         ensure_ascii (bool): Ignore non-ASCII chars (default: False).
+        kwargs (Any): Keyword arguments passed to `json.dumps`.
 
-    See also:
-        `meza.convert.records2geojson`
+    See Also:
+        - `meza.convert.records2geojson`
 
     Returns:
         obj: io.StringIO instance
@@ -882,8 +908,8 @@ def records2json(records, **kwargs):
         >>> record = {
         ...     'usda_id': 'IRVE2',
         ...     'species': 'Iris-versicolor',
-        ...     'wikipedia_url': 'wikipedia.org/wiki/Iris_versicolor'}
-        ...
+        ...     'wikipedia_url': 'wikipedia.org/wiki/Iris_versicolor',
+        ... }
         >>> json_obj = records2json([record])
         >>> json_str = json_obj.read()
         >>> loads(json_str)[0] == record
@@ -903,26 +929,31 @@ def records2json(records, **kwargs):
 def gen_features(subresults, kw):
     """Generates a geojson feature.
 
-     Args:
-        subresults (Iter[dict]): Rows of data whose keys are the field names.
-            E.g., output from any `meza.io` read function.
+    Args:
+        subresults (Iter[dict]): Rows of data whose keys are the field names. E.g.,
+            output from any `meza.io` read function.
 
         kw (obj): `fntools.Objectify` instance with the following Attributes:
-            key (str): GeoJSON Feature ID
-            lon (str): longitude field name
-            lat (str): latitude field name
-            sort_keys (bool): Sort rows by keys
 
-    See also:
-        `meza.convert.records2geojson`
+            - key (str): GeoJSON Feature ID
+            - lon (str): longitude field name
+            - lat (str): latitude field name
+            - sort_keys (bool): Sort rows by keys
+
+    See Also:
+        - `meza.convert.records2geojson`
 
     Yields:
         dict: a geojson feature
 
     Examples:
         >>> record = {
-        ...     'id': 'gid', 'p1': 'prop', 'type': 'Point',
-        ...     'lon': Decimal('12.2'), 'lat': Decimal('22.0')}
+        ...     'id': 'gid',
+        ...     'p1': 'prop',
+        ...     'type': 'Point',
+        ...     'lon': Decimal('12.2'),
+        ...     'lat': Decimal('22.0'),
+        ... }
         >>> subresults = [((record['lon'], record['lat']), record)]
         >>> kw = ft.Objectify({'key': 'id', 'lon': 'lon', 'lat': 'lat'})
         >>> next(gen_features(subresults, kw)) == {
@@ -930,8 +961,10 @@ def gen_features(subresults, kw):
         ...     'id': 'gid',
         ...     'geometry': {
         ...         'type': 'Point',
-        ...         'coordinates': (Decimal('12.2'), Decimal('22.0'))},
-        ...     'properties': {'id': 'gid', 'p1': 'prop'}}
+        ...         'coordinates': (Decimal('12.2'), Decimal('22.0')),
+        ...     },
+        ...     'properties': {'id': 'gid', 'p1': 'prop'},
+        ... }
         True
     """
     black_list = {"type", kw.lon, kw.lat}
@@ -960,25 +993,25 @@ def gen_features(subresults, kw):
 def gen_subresults(records, kw):
     """Helper function for converting record groups into a GeoJSON file like object.
 
-     Args:
-        records (Iter[dict]): Rows of data whose keys are the field names.
-            E.g., output from any `meza.io` read function.
+    Args:
+        records (Iter[dict]): Rows of data whose keys are the field names. E.g., output
+            from any `meza.io` read function.
 
         kw (obj): `fntools.Objectify` instance with the following Attributes:
-            key (str): GeoJSON Feature ID
-            lon (str): longitude field name
-            lat (str): latitude field name
 
-    See also:
-        `meza.convert.records2geojson`
+            - key (str): GeoJSON Feature ID
+            - lon (str): longitude field name
+            - lat (str): latitude field name
+
+    See Also:
+        - `meza.convert.records2geojson`
 
     Yields:
         tuple(iter, dict): tuple of coordinates and row
 
     Examples:
         >>> kw = ft.Objectify({'key': 'id', 'lon': 'lon', 'lat': 'lat'})
-        >>> record = {
-        ...     'lon': Decimal('1.2'), 'lat': Decimal('22.0'), 'type': 'Point'}
+        >>> record = {'lon': Decimal('1.2'), 'lat': Decimal('22.0'), 'type': 'Point'}
         >>> next(gen_subresults([record], kw))[0]
         (Decimal('1.2'), Decimal('22.0'))
         >>> record = {'lon': 1.2, 'lat': 22.0, 'type': 'LineString'}
@@ -1006,25 +1039,26 @@ def gen_subresults(records, kw):
 def records2geojson(records, **kwargs):
     """Converts records into a GeoJSON file like object.
 
-     Args:
-        records (Iter[dict]): Rows of data whose keys are the field names.
-            E.g., output from any `meza.io.read_geojson`.
-
-        kwargs (dict): Keyword arguments.
+    Args:
+        records (Iter[dict]): Rows of data whose keys are the field names. E.g., output
+            from any `meza.io.read_geojson`.
 
     Kwargs:
         key (str): GeoJSON Feature ID (default: 'id').
         lon (int): longitude field name (default: 'lon').
         lat (int): latitude field name (default: 'lat').
+
         crs (str): coordinate reference system field name (default:
             'urn:ogc:def:crs:OGC:1.3:CRS84').
+
         indent (int): Number of spaces to indent (default: 2).
         sort_keys (bool): Sort rows by keys (default: True).
         ensure_ascii (bool): Sort response dict by keys (default: False).
+        kwargs (Any): Keyword arguments.
 
-    See also:
-        `meza.convert.records2json`
-        `meza.io.read_geojson`
+    See Also:
+        - `meza.convert.records2json`
+        - `meza.io.read_geojson`
 
     Returns:
         obj: io.StringIO instance
@@ -1033,9 +1067,12 @@ def records2geojson(records, **kwargs):
         >>> from json import loads
 
         >>> record = {
-        ...     'id': 'gid', 'p1': 'prop', 'type': 'Point',
-        ...     'lon': Decimal('12.2'), 'lat': Decimal('22.0')}
-        ...
+        ...     'id': 'gid',
+        ...     'p1': 'prop',
+        ...     'type': 'Point',
+        ...     'lon': Decimal('12.2'),
+        ...     'lat': Decimal('22.0'),
+        ... }
         >>> result = loads(next(records2geojson([record])))
         >>> result['type'] == 'FeatureCollection'
         True
@@ -1045,11 +1082,9 @@ def records2geojson(records, **kwargs):
         >>> result['crs'] == {'type': 'name', 'properties': {'name': crs}}
         True
         >>> features = result['features']
-        >>> sorted(features[0].keys()) == [
-        ...     'geometry', 'id', 'properties', 'type']
+        >>> sorted(features[0].keys()) == ['geometry', 'id', 'properties', 'type']
         True
-        >>> features[0]['geometry'] == {
-        ...     'type': 'Point', 'coordinates': [12.2, 22.0]}
+        >>> features[0]['geometry'] == {'type': 'Point', 'coordinates': [12.2, 22.0]}
         True
     """
     defaults = {

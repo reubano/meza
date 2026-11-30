@@ -1,11 +1,7 @@
 #!/usr/bin/env python
 # vim: sw=4:ts=4:expandtab
 
-"""
-meza.io
-~~~~~~~
-
-Provides methods for reading/writing/processing tabular formatted files
+"""Provides methods for reading/writing/processing tabular formatted files.
 
 Examples:
     basic usage::
@@ -97,7 +93,7 @@ class IterStringIO(TextIOBase):
     def __init__(self, iterable=None, bufsize=4096, decode=False, **_):
         r"""IterStringIO constructor.
 
-        Args:
+        Kwargs:
             iterable (Seq[str]): Iterable of strings or bytes
             bufsize (Int): Buffer size for seeking
             decode (bool): Decode the text into a string (default: False)
@@ -108,7 +104,7 @@ class IterStringIO(TextIOBase):
             TypeError:...
             >>> IterStringIO(iter('Hello World')).read(5)
             b'Hello'
-            >>> i = IterStringIO(iter('one\\ntwo\\n'))
+            >>> i = IterStringIO(iter('one\ntwo\n'))
             >>> list(next(i.lines)) == [b'o', b'n', b'e']
             True
             >>> decoded = IterStringIO(iter('Hello World'), decode=True)
@@ -134,13 +130,13 @@ class IterStringIO(TextIOBase):
 
     @property
     def lines(self):
-        """Read all the lines of content"""
+        """Reads all the lines of content."""
         # TODO: what about a csv with embedded newlines?
         groups = groupby_line(self.iter)
         return (g for k, g in groups if k)
 
     def _read(self, iterable, num=None, newline=True):
-        """Helper method used to read content"""
+        """Helper method used to read content."""
         content = it.islice(iterable, num) if num else iterable
 
         byte = ft.byte(content)
@@ -153,24 +149,24 @@ class IterStringIO(TextIOBase):
         return byte.decode(ENCODING) if self.decode else bytes(byte)
 
     def write(self, iterable):
-        """Write the content"""
+        """Writes the content."""
         chained = chain(iterable)
         self.iter = it.chain(self.iter, encode(chained))
 
     def read(self, num=None):
-        """Read the content"""
+        """Reads the content."""
         return self._read(self.iter, num, newline=False)
 
     def readline(self, num=None):
-        """Read a line of content"""
+        """Reads a line of content."""
         return self._read(next(self.lines), num)
 
     def readlines(self):
-        """Read all the lines of content"""
+        """Reads all the lines of content."""
         return map(self._read, self.lines)
 
     def seek(self, num):
-        """Go to a specific position within a file"""
+        """Goes to a specific position within a file."""
         next_pos = self.pos + 1
         beg_buf = max([0, self.pos - self.bufsize])
 
@@ -191,7 +187,7 @@ class IterStringIO(TextIOBase):
         self.pos = beg_buf if num < beg_buf else num
 
     def tell(self):
-        """Get the current position within a file"""
+        """Gets the current position within a file."""
         return self.pos
 
 
@@ -199,14 +195,14 @@ class Reencoder(StreamReader):
     """Recodes a file like object from one encoding to another."""
 
     def __init__(self, f, fromenc=ENCODING, toenc=ENCODING, **kwargs):
-        """Reencoder constructor
+        r"""Reencoder constructor.
 
         Args:
             f (obj): File-like object
-            fromenc (str): The input encoding.
-            toenc (str): The output encoding.
 
         Kwargs:
+            fromenc (str): The input encoding.
+            toenc (str): The output encoding.
             remove_BOM (bool): Remove Byte Order Marker (default: True)
             decode (bool): Decode the text into a string (default: False)
 
@@ -228,7 +224,7 @@ class Reencoder(StreamReader):
             >>> with open(eff, encoding=encoding) as f:  # doctest: +SKIP
             ...     reenc = Reencoder(f, remove_BOM=True)
             ...     reenc.readline(keepends=False) == b'a,b,c'
-            ...     reenc.readline() == b'1,2,3\\n'
+            ...     reenc.readline() == b'1,2,3\n'
             ...     reenc.readline().decode('utf-8') == '4,5,ʤ'
             True
             True
@@ -311,7 +307,7 @@ def patch_http_response_read(func):
     """
 
     def inner(*args):
-        """inner"""
+        """Inner."""
         try:
             response = func(*args)
         except client.IncompleteRead as err:
@@ -326,7 +322,7 @@ client.HTTPResponse.read = patch_http_response_read(client.HTTPResponse.read)
 
 
 def _remove_bom_from_dict(row, bom):
-    """Remove a byte order marker (BOM) from a dict"""
+    """Removes a byte order marker (BOM) from a dict."""
     for k, v in row.items():
         try:
             if all([k, v, bom in k, bom in v]):
@@ -342,7 +338,7 @@ def _remove_bom_from_dict(row, bom):
 
 
 def _remove_bom_from_list(row, bom):
-    """Remove a byte order marker (BOM) from a list"""
+    """Removes a byte order marker (BOM) from a list."""
     for pos, col in enumerate(row):
         try:
             if not pos and bom in col:
@@ -354,7 +350,7 @@ def _remove_bom_from_list(row, bom):
 
 
 def _remove_bom_from_scalar(row, bom):
-    """Remove a byte order marker (BOM) from a scalar"""
+    """Removes a byte order marker (BOM) from a scalar."""
     try:
         bomless = row.lstrip(bom)
     except AttributeError:
@@ -364,7 +360,7 @@ def _remove_bom_from_scalar(row, bom):
 
 
 def is_listlike(item):
-    """Determine if a scalar is listlike"""
+    """Determines if a scalar is listlike."""
     if hasattr(item, "keys"):
         listlike = False
     else:
@@ -374,7 +370,7 @@ def is_listlike(item):
 
 
 def remove_bom(row, bom):
-    """Remove a byte order marker (BOM)"""
+    """Removes a byte order marker (BOM)."""
     if is_listlike(row):
         bomless = list(_remove_bom_from_list(row, bom))
     else:
@@ -439,7 +435,7 @@ def get_encoding(filepath):
 
 
 def get_file_encoding(f, encoding=None, bytes_error=False):
-    """Detects a file's encoding"""
+    """Detects a file's encoding."""
     if not encoding and hasattr(f, "encoding"):
         encoding = f.encoding
 
@@ -570,26 +566,29 @@ def _read_any(f, reader, *args, pos=0, recursed=False, **kwargs):
 
 
 def read_any(filepath, reader, mode="r", *args, **kwargs):
-    """Reads a file or filepath
+    """Reads a file or filepath.
 
     Args:
         filepath (str): The file path or file like object.
         reader (func): The processing function.
-        mode (Optional[str]): The file open mode (default: 'r').
-        kwargs (dict): Keyword arguments that are passed to the reader.
+        args (Any): Positional arguments passed to the reader.
 
     Kwargs:
+        mode (str): The file open mode (default: 'r').
         encoding (str): File encoding.
-        last_row (int): Last row, use a negative value to count from the end
-            (zero based, default: 0).
 
-    See also:
-        `meza.io.read_csv`
-        `meza.io.read_fixed_fmt`
-        `meza.io.read_json`
-        `meza.io.read_geojson`
-        `meza.io.write`
-        `meza.io.hash_file`
+        last_row (int): Last row, use a negative value to count from the end (zero
+            based, default: 0).
+
+        kwargs (Any): Keyword arguments that are passed to the reader.
+
+    See Also:
+        - `meza.io.read_csv`
+        - `meza.io.read_fixed_fmt`
+        - `meza.io.read_json`
+        - `meza.io.read_geojson`
+        - `meza.io.write`
+        - `meza.io.hash_file`
 
     Yields:
         scalar: Result of applying the reader func to the file.
@@ -599,7 +598,12 @@ def read_any(filepath, reader, mode="r", *args, **kwargs):
         >>> reader = lambda f, **kw: (l.strip().split(',') for l in f)
         >>> result = read_any(filepath, reader, 'r')
         >>> next(result) == [
-        ...     'Some Date', 'Sparse Data', 'Some Value', 'Unicode Test', '']
+        ...     'Some Date',
+        ...     'Sparse Data',
+        ...     'Some Value',
+        ...     'Unicode Test',
+        ...     '',
+        ... ]
         True
     """
     if hasattr(filepath, "read"):
@@ -623,17 +627,18 @@ def _read_csv(f, header=None, has_header=True, first_col=0, **kwargs):
 
     Args:
         f (obj): The csv file like object.
-        header (Seq[str]): Sequence of column names.
-        has_header (bool): Whether or not file has a header.
 
     Kwargs:
+        header (Seq[str]): Sequence of column names.
+        has_header (bool): Whether or not file has a header.
         first_col (int): The first column (default: 0).
+        kwargs (Any): Keyword arguments passed to `csv.DictReader`.
 
     Yields:
         dict: A csv record.
 
-    See also:
-        `meza.io.read_csv`
+    See Also:
+        - `meza.io.read_csv`
 
     Examples:
         >>> filepath = p.join(DATA_DIR, 'test.csv')
@@ -642,7 +647,8 @@ def _read_csv(f, header=None, has_header=True, first_col=0, **kwargs):
         ...         ('Some Date', '05/04/82'),
         ...         ('Some Value', '234'),
         ...         ('Sparse Data', 'Iñtërnâtiônàližætiøn'),
-        ...         ('Unicode Test', 'Ādam')]
+        ...         ('Unicode Test', 'Ādam'),
+        ...     ]
         True
     """
     if header and has_header:
@@ -698,19 +704,17 @@ def _read_mdb_table(
 
 
 def read_mdb(filepath, table=None, **kwargs):
-    """Reads an MS Access file
+    """Reads an MS Access file.
 
     Args:
         filepath (str): The mdb file path.
-        table (str): The table to load (default: None, the first found table).
-        kwargs (dict): Keyword arguments that are passed to the csv reader.
 
     Kwargs:
-        sanitize (bool): Underscorify and lowercase field names
-            (default: False).
-
+        table (str): The table to load (default: None, the first found table).
+        sanitize (bool): Underscorify and lowercase field names (default: False).
         dedupe (bool): Deduplicate field names (default: False).
         ignorecase (bool): Treat file name as case insensitive (default: true).
+        kwargs (Any): Keyword arguments that are passed to the csv reader.
 
     Yields:
         dict: A row of data whose keys are the field names.
@@ -733,7 +737,8 @@ def read_mdb(filepath, table=None, **kwargs):
         ...     'remarks': '',
         ...     'livery': '',
         ...     'date_of_order_of_court': '06/05/60 00:00:00',
-        ...     'source_ref': 'MF 324'}
+        ...     'source_ref': 'MF 324',
+        ... }
         >>> first_row = next(records)
         >>> (expected == first_row) if first_row else True
         True
@@ -815,6 +820,8 @@ def read_sqlite(filepath, table=None):
 
     Args:
         filepath (str): The sqlite file path
+
+    Kwargs:
         table (str): The table to load (default: None, the first found table).
 
     Yields:
@@ -823,8 +830,8 @@ def read_sqlite(filepath, table=None):
     Raises:
         NotFound: If unable to find the resource.
 
-    See also:
-        `meza.io.read_any`
+    See Also:
+        - `meza.io.read_any`
 
     Examples:
         >>> filepath = p.join(DATA_DIR, 'test.sqlite')
@@ -833,7 +840,8 @@ def read_sqlite(filepath, table=None):
         ...     'sparse_data': 'Iñtërnâtiônàližætiøn',
         ...     'some_date': '05/04/82',
         ...     'some_value': 234,
-        ...     'unicode_test': 'Ādam'}
+        ...     'unicode_test': 'Ādam',
+        ... }
         True
     """
     con = sqlite3.connect(filepath)
@@ -853,23 +861,23 @@ def read_csv(filepath, mode="r", **kwargs):
 
     Args:
         filepath (str): The csv file path or file like object.
-        mode (Optional[str]): The file open mode (default: 'r').
-        kwargs (dict): Keyword arguments that are passed to the csv reader.
 
     Kwargs:
+        mode (str): The file open mode (default: 'r').
         delimiter (str): Field delimiter (default: ',').
         quotechar (str): Quote character (default: '"').
         encoding (str): File encoding.
         has_header (bool): Has header row (default: True).
         custom_header (List[str]): Custom header names (default: None).
         first_row (int): First row (zero based, default: 0).
-        last_row (int): Last row, use a negative value to count from the end
-            (zero based, default: 0).
-        first_col (int): First column (zero based, default: 0).
-        sanitize (bool): Underscorify and lowercase field names
-            (default: False).
 
+        last_row (int): Last row, use a negative value to count from the end (zero
+            based, default: 0).
+
+        first_col (int): First column (zero based, default: 0).
+        sanitize (bool): Underscorify and lowercase field names (default: False).
         dedupe (bool): Deduplicate field names (default: False).
+        kwargs (Any): Keyword arguments that are passed to the csv reader.
 
     Yields:
         dict: A row of data whose keys are the field names.
@@ -877,9 +885,9 @@ def read_csv(filepath, mode="r", **kwargs):
     Raises:
         NotFound: If unable to find the resource.
 
-    See also:
-        `meza.io.read_any`
-        `meza.io._read_csv`
+    See Also:
+        - `meza.io.read_any`
+        - `meza.io._read_csv`
 
     Examples:
         >>> filepath = p.join(DATA_DIR, 'test.csv')
@@ -888,7 +896,8 @@ def read_csv(filepath, mode="r", **kwargs):
         ...     'sparse_data': 'Iñtërnâtiônàližætiøn',
         ...     'some_date': '05/04/82',
         ...     'some_value': '234',
-        ...     'unicode_test': 'Ādam'}
+        ...     'unicode_test': 'Ādam',
+        ... }
         >>> next(records) == expected
         True
         >>> filepath = p.join(DATA_DIR, 'test.tsv')
@@ -898,7 +907,7 @@ def read_csv(filepath, mode="r", **kwargs):
     """
 
     def reader(f, **kwargs):
-        """File reader"""
+        """File reader."""
         first_row = kwargs.pop("first_row", 0)
         first_col = kwargs.pop("first_col", 0)
         sanitize = kwargs.pop("sanitize", False)
@@ -943,21 +952,21 @@ def read_tsv(filepath, mode="r", **kwargs):
 
     Args:
         filepath (str): The tsv file path or file like object.
-        mode (Optional[str]): The file open mode (default: 'r').
-        kwargs (dict): Keyword arguments that are passed to the csv reader.
 
     Kwargs:
+        mode (str): The file open mode (default: 'r').
         quotechar (str): Quote character (default: '"').
         encoding (str): File encoding.
         has_header (bool): Has header row (default: True).
         first_row (int): First row (zero based, default: 0).
-        last_row (int): Last row, use a negative value to count from the end
-            (zero based, default: 0).
-        first_col (int): First column (zero based, default: 0).
-        sanitize (bool): Underscorify and lowercase field names
-            (default: False).
 
+        last_row (int): Last row, use a negative value to count from the end (zero
+            based, default: 0).
+
+        first_col (int): First column (zero based, default: 0).
+        sanitize (bool): Underscorify and lowercase field names (default: False).
         dedupe (bool): Deduplicate field names (default: False).
+        kwargs (Any): Keyword arguments that are passed to the csv reader.
 
     Yields:
         dict: A row of data whose keys are the field names.
@@ -965,8 +974,8 @@ def read_tsv(filepath, mode="r", **kwargs):
     Raises:
         NotFound: If unable to find the resource.
 
-    See also:
-        `meza.io.read_any`
+    See Also:
+        - `meza.io.read_any`
 
     Examples:
         >>> filepath = p.join(DATA_DIR, 'test.tsv')
@@ -975,7 +984,8 @@ def read_tsv(filepath, mode="r", **kwargs):
         ...     'sparse_data': 'Iñtërnâtiônàližætiøn',
         ...     'some_date': '05/04/82',
         ...     'some_value': '234',
-        ...     'unicode_test': 'Ādam'}
+        ...     'unicode_test': 'Ādam',
+        ... }
         True
     """
     return read_csv(filepath, mode, dialect="excel-tab", **kwargs)
@@ -986,20 +996,20 @@ def read_fixed_fmt(filepath, widths=None, mode="r", **kwargs):
 
     Args:
         filepath (str): The fixed width formatted file path or file like object.
-        widths (List[int]): The zero-based 'start' position of each column.
-        mode (Optional[str]): The file open mode (default: 'r').
-        kwargs (dict): Keyword arguments that are passed to the csv reader.
 
     Kwargs:
+        widths (List[int]): The zero-based 'start' position of each column.
+        mode (str): The file open mode (default: 'r').
         has_header (bool): Has header row (default: False).
         first_row (int): First row (zero based, default: 0).
-        last_row (int): Last row, use a negative value to count from the end
-            (zero based, default: 0).
-        first_col (int): First column (zero based, default: 0).
-        sanitize (bool): Underscorify and lowercase field names
-            (default: False).
 
+        last_row (int): Last row, use a negative value to count from the end (zero
+            based, default: 0).
+
+        first_col (int): First column (zero based, default: 0).
+        sanitize (bool): Underscorify and lowercase field names (default: False).
         dedupe (bool): Deduplicate field names (default: False).
+        kwargs (Any): Keyword arguments that are passed to the csv reader.
 
     Yields:
         dict: A row of data whose keys are the field names.
@@ -1007,8 +1017,8 @@ def read_fixed_fmt(filepath, widths=None, mode="r", **kwargs):
     Raises:
         NotFound: If unable to find the resource.
 
-    See also:
-        `meza.io.read_any`
+    See Also:
+        - `meza.io.read_any`
 
     Examples:
         >>> filepath = p.join(DATA_DIR, 'fixed.txt')
@@ -1020,12 +1030,13 @@ def read_fixed_fmt(filepath, widths=None, mode="r", **kwargs):
         ...     'column_3': '40',
         ...     'column_4': 'True',
         ...     'column_5': '1.0',
-        ...     'column_6': '04:14:001971-01-01T04:14:00'}
+        ...     'column_6': '04:14:001971-01-01T04:14:00',
+        ... }
         True
     """
 
     def reader(f, **kwargs):
-        """File reader"""
+        """File reader."""
         sanitize = kwargs.get("sanitize")
         dedupe = kwargs.pop("dedupe", False)
         has_header = kwargs.get("has_header")
@@ -1352,26 +1363,24 @@ class _Utf8Reader:
 
 
 def read_json(filepath, mode="r", path="item", newline=False):
-    """Reads a json file (both regular and newline-delimited)
+    """Reads a json file (both regular and newline-delimited).
 
     Args:
         filepath (str): The json file path or file like object.
-        mode (Optional[str]): The file open mode (default: 'r').
-        path (Optional[str]): Path to the content you wish to read
-            (default: 'item', i.e., the root list). Note: `path` must refer to
-            a list.
-
-        newline (Optional[bool]): Interpret file as newline-delimited
-            (default: False).
 
     Kwargs:
-        encoding (str): File encoding.
+        mode (str): The file open mode (default: 'r').
+
+        path (str): Path to the content you wish to read (default: 'item', i.e., the
+            root list). Note: `path` must refer to a list.
+
+        newline (bool): Interpret file as newline-delimited (default: False).
 
     Returns:
         Iterable: The parsed records
 
-    See also:
-        `meza.io.read_any`
+    See Also:
+        - `meza.io.read_any`
 
     Examples:
         >>> filepath = p.join(DATA_DIR, 'test.json')
@@ -1383,7 +1392,8 @@ def read_json(filepath, mode="r", path="item", newline=False):
         ...     'boolean': True,
         ...     'time': '04:14:00',
         ...     'date': '1971-01-01',
-        ...     'integer': 40}
+        ...     'integer': 40,
+        ... }
         True
     """
 
@@ -1394,7 +1404,7 @@ def read_json(filepath, mode="r", path="item", newline=False):
 
 
 def get_point(coords, lat_first):
-    """Converts GeoJSON coordinates into a point tuple"""
+    """Converts GeoJSON coordinates into a point tuple."""
     if lat_first:
         point = (coords[1], coords[0])
     else:
@@ -1404,7 +1414,7 @@ def get_point(coords, lat_first):
 
 
 def gen_records(_type, record, coords, properties, **kwargs):
-    """GeoJSON record generator"""
+    """GeoJSON record generator."""
     lat_first = kwargs.get("lat_first")
 
     if _type == "Point":
@@ -1425,27 +1435,27 @@ def gen_records(_type, record, coords, properties, **kwargs):
 
 
 def read_geojson(filepath, key="id", mode="r", **kwargs):
-    """Reads a geojson file
+    """Reads a geojson file.
 
     Args:
         filepath (str): The geojson file path or file like object.
-        key (str): GeoJSON Feature ID (default: 'id').
-        mode (Optional[str]): The file open mode (default: 'r').
 
     Kwargs:
+        key (str): GeoJSON Feature ID (default: 'id').
+        mode (str): The file open mode (default: 'r').
         lat_first (bool): Latitude listed as first coordinate (default: False).
-
         encoding (str): File encoding.
+        kwargs (Any): Keyword arguments passed to `read_any`.
 
     Returns:
         Iterable: The parsed records
 
-    Raise:
+    Raises:
         TypeError if no features list or invalid geometry type.
 
-    See also:
-        `meza.io.read_any`
-        `meza.convert.records2geojson`
+    See Also:
+        - `meza.io.read_any`
+        - `meza.convert.records2geojson`
 
     Examples:
         >>> from decimal import Decimal
@@ -1460,12 +1470,13 @@ def read_geojson(filepath, key="id", mode="r", **kwargs):
         ...     'bed_prv_cr': 0,
         ...     'type': 'Point',
         ...     'lon': Decimal('-70.0624999987871'),
-        ...     'lat': Decimal('12.637499976568533')}
+        ...     'lat': Decimal('12.637499976568533'),
+        ... }
         True
     """
 
     def reader(f, **kwargs):
-        """File reader"""
+        """File reader."""
         try:
             features = items(_Utf8Reader(f), "features.item")
         except KeyError:
@@ -1488,22 +1499,23 @@ def read_geojson(filepath, key="id", mode="r", **kwargs):
 
 
 def read_yaml(filepath, mode="r", **kwargs):
-    """Reads a YAML file
+    """Reads a YAML file.
 
     TODO: convert to a streaming parser
 
     Args:
         filepath (str): The yaml file path or file like object.
-        mode (Optional[str]): The file open mode (default: 'r').
 
     Kwargs:
+        mode (str): The file open mode (default: 'r').
         encoding (str): File encoding.
+        kwargs (Any): Keyword arguments passed to `read_any`.
 
     Returns:
         Iterable: The parsed records
 
-    See also:
-        `meza.io.read_any`
+    See Also:
+        - `meza.io.read_any`
 
     Examples:
         >>> from datetime import date, datetime as dt
@@ -1517,7 +1529,8 @@ def read_yaml(filepath, mode="r", **kwargs):
         ...     'boolean': True,
         ...     'time': '04:14:00',
         ...     'date': date(1971, 1, 1),
-        ...     'integer': 40}
+        ...     'integer': 40,
+        ... }
         True
     """
     return read_any(filepath, yaml.safe_load, mode, **kwargs)
@@ -1567,37 +1580,30 @@ def _gen_from_rows(rows, header, vertical=False):
 
 
 def read_html(filepath, table=0, mode="r", **kwargs):
-    """Reads tables from an html file
+    """Reads tables from an html file.
 
     TODO: convert to lxml.etree.iterparse
     http://lxml.de/parsing.html#iterparse-and-iterwalk
 
     Args:
-        filepath (str): The html file path or file like object.
-            If you have a url, use the following pattern:
-
-            r = requests.get('http://example.com', stream=True)
+        filepath (str): The html file path or file like object. If you have a url, use
+            the following pattern: r = requests.get('http://example.com', stream=True)
             records = read_html(r.raw, sanitize=True)
 
-        table (int): Zero indexed table to open (default: 0)
-        mode (Optional[str]): The file open mode (default: 'r').
-        kwargs (dict): Keyword arguments
-
     Kwargs:
+        table (int): Zero indexed table to open (default: 0)
+        mode (str): The file open mode (default: 'r').
         encoding (str): File encoding.
-
-        sanitize (bool): Underscorify and lowercase field names
-            (default: False).
-
+        sanitize (bool): Underscorify and lowercase field names (default: False).
         dedupe (bool): Deduplicate field names (default: False).
-        vertical (bool): The table has headers in the left column (default:
-            False).
+        vertical (bool): The table has headers in the left column (default: False).
+        kwargs (Any): Keyword arguments
 
     Returns:
         Iterable: The parsed records
 
-    See also:
-        `meza.io.read_any`
+    See Also:
+        - `meza.io.read_any`
 
     Examples:
         >>> filepath = p.join(DATA_DIR, 'test.html')
@@ -1616,12 +1622,13 @@ def read_html(filepath, table=0, mode="r", **kwargs):
         ...     'october': '432',
         ...     'november': '105',
         ...     'december': '203',
-        ...     'total_to_date': '3,760'}
+        ...     'total_to_date': '3,760',
+        ... }
         True
     """
 
     def reader(f, **kwargs):
-        """File reader"""
+        """File reader."""
         try:
             soup = BeautifulSoup(f, "lxml-xml")
         except FeatureNotFound:
@@ -1671,26 +1678,26 @@ def write(filepath, content, mode="wb+", **kwargs):
     Args:
         filepath (str): The file path or file like object to write to.
         content (obj): File like object or `requests` iterable response.
-        mode (Optional[str]): The file open mode (default: 'wb+').
-        kwargs: Keyword arguments.
 
     Kwargs:
+        mode (str): The file open mode (default: 'wb+').
         encoding (str): The file encoding.
-        chunksize (Optional[int]): Number of bytes to write at a time (default:
-            None, i.e., all).
-        length (Optional[int]): Length of content (default: 0).
-        bar_len (Optional[int]): Length of progress bar (default: 50).
+        chunksize (int): Number of bytes to write at a time (default: None, i.e., all).
+        length (int): Length of content (default: 0).
+        bar_len (int): Length of progress bar (default: 50).
+        kwargs: Keyword arguments.
 
     Returns:
         int: bytes written
 
-    See also:
-        `meza.io.read_any`
+    See Also:
+        - `meza.io.read_any`
 
     Examples:
         >>> from tempfile import TemporaryFile
         >>>
-        >>> write(TemporaryFile(), StringIO('Hello World'))
+        >>> with TemporaryFile() as f:
+        ...     write(f, StringIO('Hello World'))
         11
         >>> write(StringIO(), StringIO('Hello World'))
         11
@@ -1703,7 +1710,7 @@ def write(filepath, content, mode="wb+", **kwargs):
     """
 
     def writer(f, content, **kwargs):
-        """File writer"""
+        """File writer."""
         chunksize = kwargs.get("chunksize")
         length = int(kwargs.get("length") or 0)
         bar_len = kwargs.get("bar_len", 50)
@@ -1737,29 +1744,30 @@ def write(filepath, content, mode="wb+", **kwargs):
 
 def hash_file(filepath, algo="sha1", chunksize=0, verbose=False):
     """Hashes a file path or file like object.
+
     https://stackoverflow.com/a/1131255/408556
 
     Args:
         filepath (str): The file path or file like object to hash.
+
+    Kwargs:
         algo (str): The hashlib hashing algorithm to use (default: sha1).
-
-        chunksize (Optional[int]): Number of bytes to write at a time
-            (default: 0, i.e., all).
-
-        verbose (Optional[bool]): Print debug statements (default: False).
+        chunksize (int): Number of bytes to write at a time (default: 0, i.e., all).
+        verbose (bool): Print debug statements (default: False).
 
     Returns:
         str: File hash.
 
-    See also:
-        `meza.io.read_any`
-        `meza.process.hash`
+    See Also:
+        - `meza.io.read_any`
+        - `meza.process.hash`
 
     Examples:
         >>> from tempfile import TemporaryFile
-        >>> resp = 'da39a3ee5e6b4b0d3255bfef95601890afd80709'
-        >>> hash_file(TemporaryFile()) == resp
-        True
+        >>>
+        >>> with TemporaryFile() as f:
+        ...     hash_file(f)
+        'da39a3ee5e6b4b0d3255bfef95601890afd80709'
     """
 
     def writer(f, hasher, **_):  # pylint: disable=W0613
@@ -1786,7 +1794,7 @@ def hash_file(filepath, algo="sha1", chunksize=0, verbose=False):
 
 
 def reencode(f, fromenc=ENCODING, toenc=ENCODING, **kwargs):
-    """Reencodes a file from one encoding to another
+    """Reencodes a file from one encoding to another.
 
     Args:
         f (obj): The file like object to convert.
@@ -1795,6 +1803,7 @@ def reencode(f, fromenc=ENCODING, toenc=ENCODING, **kwargs):
         fromenc (str): The input encoding.
         toenc (str): The output encoding (default: ENCODING).
         remove_BOM (bool): Remove Byte Order Marker (default: True)
+        kwargs (Any): Keyword arguments passed to `Reencoder`.
 
     Returns:
         obj: file like object of decoded strings
@@ -1819,8 +1828,8 @@ def get_reader(extension):
     Returns:
         func: The file reading function
 
-    See also:
-        `meza.io.read`
+    See Also:
+        - `meza.io.read`
 
     Raises:
         TypeError: If unable to find a suitable reader.
@@ -1859,14 +1868,16 @@ def read(filepath, ext=None, **kwargs):
     Args:
         filepath (str): The file path or file like object.
 
+    Kwargs:
         ext (str): The file extension.
+        kwargs (Any): Keyword arguments passed to the format's reader.
 
     Returns:
         Iterable: The parsed records
 
-    See also:
-        `meza.io.get_reader`
-        `meza.io.join`
+    See Also:
+        - `meza.io.get_reader`
+        - `meza.io.join`
 
     Examples:
         >>> filepath = p.join(DATA_DIR, 'test.xls')
@@ -1874,14 +1885,16 @@ def read(filepath, ext=None, **kwargs):
         ...     'some_value': '234.0',
         ...     'some_date': '1982-05-04',
         ...     'sparse_data': 'Iñtërnâtiônàližætiøn',
-        ...     'unicode_test': 'Ādam'}
+        ...     'unicode_test': 'Ādam',
+        ... }
         True
         >>> filepath = p.join(DATA_DIR, 'test.csv')
         >>> next(read(filepath, sanitize=True)) == {
         ...     'sparse_data': 'Iñtërnâtiônàližætiøn',
         ...     'some_date': '05/04/82',
         ...     'some_value': '234',
-        ...     'unicode_test': 'Ādam'}
+        ...     'unicode_test': 'Ādam',
+        ... }
         True
     """
     ext = ext or p.splitext(filepath)[1]
@@ -1894,16 +1907,15 @@ def join(*filepaths, **kwargs):
     Args:
         filepaths (iter[str]): Iterator of filepaths or file like objects.
 
-        kwargs (dict): keyword args passed to the individual readers.
-
     Kwargs:
         ext (str): The file extension.
+        kwargs (Any): keyword args passed to the individual readers.
 
     Yields:
         dict: A parsed record
 
-    See also:
-        `meza.io.read`
+    See Also:
+        - `meza.io.read`
 
     Examples:
         >>> fs = [p.join(DATA_DIR, 'test.xls'), p.join(DATA_DIR, 'test.csv')]
@@ -1911,7 +1923,8 @@ def join(*filepaths, **kwargs):
         ...     'some_value': '234.0',
         ...     'some_date': '1982-05-04',
         ...     'sparse_data': 'Iñtërnâtiônàližætiøn',
-        ...     'unicode_test': 'Ādam'}
+        ...     'unicode_test': 'Ādam',
+        ... }
         True
     """
     reader = partial(read, **kwargs)

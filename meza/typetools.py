@@ -1,11 +1,7 @@
 #!/usr/bin/env python
 # vim: sw=4:ts=4:expandtab
 
-"""
-meza.typetools
-~~~~~~~~~~~~~~
-
-Provides methods for type guessing
+"""Provides methods for type guessing.
 
 Examples:
     basic usage::
@@ -15,6 +11,7 @@ Examples:
         >>> is_date('5/4/82 2pm')
         True
 """
+
 from functools import partial
 
 from . import fntools as ft, convert as cv, NULL_TIME, NULL_YEAR
@@ -42,11 +39,11 @@ def guess_type_by_field(content):
     Yields:
         dict: Field type. The parsed field and its type.
 
-    See also:
-        `meza.typetools.guess_type_by_value`
-        `meza.process.type_cast`
-        `meza.process.gen_confidences`
-        `meza.process.detect_types`
+    See Also:
+        - `meza.typetools.guess_type_by_value`
+        - `meza.process.type_cast`
+        - `meza.process.gen_confidences`
+        - `meza.process.detect_types`
 
     Examples:
         >>> fields = ['date', 'raw_value', 'date_and_time', 'length', 'field']
@@ -57,7 +54,6 @@ def guess_type_by_field(content):
         ...     'length': 'float',
         ...     'field': 'text',
         ... }
-        ...
         True
     """
     floats = ("value", "length", "width", "days")
@@ -83,7 +79,7 @@ def guess_type_by_field(content):
 
 
 def is_date(content):
-    """Determines whether or not content can be converted into a date
+    """Determines whether or not content can be converted into a date.
 
     Args:
         content (scalar): the content to analyze
@@ -122,7 +118,7 @@ def is_date(content):
 
 
 def is_time(content):
-    """Determines whether or not content can be converted into a time
+    """Determines whether or not content can be converted into a time.
 
     Args:
         content (scalar): the content to analyze
@@ -166,7 +162,7 @@ def is_time(content):
 
 
 def is_datetime(content):
-    """Determines whether or not content can be converted into a datetime
+    """Determines whether or not content can be converted into a datetime.
 
     Args:
         content (scalar): the content to analyze

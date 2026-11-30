@@ -1,6 +1,21 @@
 Changelog
 =========
 
+v0.48.2 (2026-11-30)
+--------------------
+
+New
+^^^
+
+- ``read_mdb`` accepts ``encoding`` to set the file's encoding (default: ``utf-8``).
+
+Fixes
+^^^^^
+
+- ``read_mdb`` no longer crashes on undecodable bytes. It now replaces them with ``�``.
+- ``read_html`` now reads HTML that isn't valid XML when ``lxml`` is installed.
+- ``reencode`` and ``Reencoder`` now correctly detect ``\n`` line endings on Windows.
+
 v0.48.1 (2026-11-30)
 --------------------
 

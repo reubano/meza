@@ -1630,7 +1630,7 @@ def read_html(filepath, table=0, mode="r", **kwargs):
     def reader(f, **kwargs):
         """File reader."""
         try:
-            soup = BeautifulSoup(f, "lxml-xml")
+            soup = BeautifulSoup(f, "lxml")
         except FeatureNotFound:
             soup = BeautifulSoup(f, "html.parser")
 

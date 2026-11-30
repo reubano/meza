@@ -1,12 +1,10 @@
 pip>20.0
 wheel>=0.29.0
-black>=19.3b0,<22.0
-flake8>=3.7.9,<5.0.0
-flake8-black>=0.1.1,<0.3.0
+ruff>=0.17.0
 pkutils>=3.0.0,<4.0.0
 pylint>=2.5.0,<3.0.0
 pytest>=8,<9
 pytest-cov
 pytest-enabler>=2.2
 responses>=0.9.0,<0.15.0
-twine>=3.2.0,<4.0.0
+twine>=3.2.0,<4.0.0; platform_python_implementation != "PyPy"

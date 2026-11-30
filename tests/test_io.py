@@ -1,17 +1,20 @@
 # vim: sw=4:ts=4:expandtab
-"""
-tests.test_io
-~~~~~~~~~~~~~
+"""Provides main unit tests."""
 
-Provides main unit tests.
-"""
+from __future__ import annotations
+
 import itertools as it
+import shutil
+import warnings
 
 from os import path as p
 from json import loads
 from tempfile import TemporaryFile
 from io import StringIO, BytesIO
 from decimal import Decimal
+from datetime import date, datetime, time, timedelta
+from pathlib import Path
+from typing import Any, cast
 from urllib.request import urlopen
 from contextlib import closing
 
@@ -20,7 +23,10 @@ import responses
 import pygogo as gogo
 import pytest
 
-from meza import io, convert as cv, DATA_DIR
+from dbfread import DBFNotFound
+from python_calamine import CalamineSheet
+
+from meza import io, convert as cv, dbf, DATA_DIR
 
 __INITIALIZED__ = False
 
@@ -28,7 +34,7 @@ logger = gogo.Gogo(__name__, monolog=True).logger  # pylint: disable=C0103
 
 
 def setup_module():
-    """site initialization"""
+    """Site initialization."""
     global __INITIALIZED__  # pylint: disable=global-statement
     __INITIALIZED__ = True
     print("Site Module Setup\n")
@@ -41,7 +47,7 @@ class TestReader:
 
 
 class TestIterStringIO:
-    """Unit tests for IterStringIO"""
+    """Unit tests for IterStringIO."""
 
     def setup_method(self):
         self.phrase = io.IterStringIO(iter("Hello World"))
@@ -49,7 +55,7 @@ class TestIterStringIO:
         self.ints = io.IterStringIO("0123456789", 5)
 
     def test_lines(self):
-        """Test for reading lines"""
+        """Test for reading lines."""
         assert bytearray(b"Hello") == self.phrase.read(5)
         self.phrase.write(iter("ly person"))
         assert bytearray(b" Worldly") == self.phrase.read(8)
@@ -71,7 +77,7 @@ class TestIterStringIO:
         assert bytearray(b"line three") == lines[2]
 
     def test_seeking(self):
-        """Test for seeking a file"""
+        """Test for seeking a file."""
         assert bytearray(b"01234") == self.ints.read(5)
         self.ints.seek(0)
         assert bytearray(b"0") == self.ints.read(1)
@@ -101,7 +107,7 @@ class TestIterStringIO:
 
 
 class TestUnicodeReader:
-    """Unit tests for unicode support"""
+    """Unit tests for unicode support."""
 
     def setup_method(self):
         self.cls_initialized = False
@@ -111,21 +117,21 @@ class TestUnicodeReader:
         self.row4 = {"a": "4", "b": "5", "c": "ñ"}
 
     def test_utf8(self):
-        """Test for reading utf-8 files"""
+        """Test for reading utf-8 files."""
         filepath = p.join(io.DATA_DIR, "utf8.csv")
         records = io.read_csv(filepath, sanitize=True)
         assert self.row1 == next(records)
         assert self.row3 == next(records)
 
     def test_latin(self):
-        """Test for reading latin-1 files"""
+        """Test for reading latin-1 files."""
         filepath = p.join(io.DATA_DIR, "latin1.csv")
         records = io.read_csv(filepath, encoding="latin-1")
         assert self.row1 == next(records)
         assert self.row2 == next(records)
 
     def test_windows(self):
-        """Test for reading windows-1252 files"""
+        """Test for reading windows-1252 files."""
         filepath = p.join(io.DATA_DIR, "windows1252.csv")
 
         # based on my testing, when excel for mac saves a csv file as
@@ -136,35 +142,35 @@ class TestUnicodeReader:
         assert self.row4 == next(records)
 
     def test_iso(self):
-        """Test for reading iso-8859-1 files"""
+        """Test for reading iso-8859-1 files."""
         filepath = p.join(io.DATA_DIR, "iso88591.csv")
         records = io.read_csv(filepath, encoding="iso-8859-1")
         assert self.row1 == next(records)
         assert self.row2 == next(records)
 
     def test_utf16_big(self):
-        """Test for reading utf-16BE files"""
+        """Test for reading utf-16BE files."""
         filepath = p.join(io.DATA_DIR, "utf16_big.csv")
         records = io.read_csv(filepath, encoding="utf-16-be")
         assert self.row1 == next(records)
         assert self.row3 == next(records)
 
     def test_utf16_little(self):
-        """Test for reading utf-16LE files"""
+        """Test for reading utf-16LE files."""
         filepath = p.join(io.DATA_DIR, "utf16_little.csv")
         records = io.read_csv(filepath, encoding="utf-16-le")
         assert self.row1 == next(records)
         assert self.row3 == next(records)
 
     def test_bytes_encoding_detection_latin(self):
-        """Test for detecting the encoding of a latin-1 bytes file"""
+        """Test for detecting the encoding of a latin-1 bytes file."""
         filepath = p.join(io.DATA_DIR, "latin1.csv")
         records = io.read_csv(filepath, mode="rb")
         assert self.row1 == next(records)
         assert self.row2 == next(records)
 
     def test_wrong_encoding_detection_latin(self):
-        """Test for detecting the encoding of a latin-1 file opened in ascii"""
+        """Test for detecting the encoding of a latin-1 file opened in ascii."""
         filepath = p.join(io.DATA_DIR, "latin1.csv")
         records = io.read_csv(filepath, encoding="ascii")
         assert self.row1 == next(records)
@@ -172,7 +178,7 @@ class TestUnicodeReader:
 
     @pytest.mark.xfail("platform.system() == 'Windows'", reason="#56")
     def test_bytes_encoding_detection_windows(self):
-        """Test for detecting the encoding of a windows-1252 bytes file"""
+        """Test for detecting the encoding of a windows-1252 bytes file."""
         filepath = p.join(io.DATA_DIR, "windows1252.csv")
         records = io.read_csv(filepath, mode="rb")
         assert self.row1 == next(records)
@@ -180,14 +186,14 @@ class TestUnicodeReader:
 
     @pytest.mark.xfail("platform.system() == 'Windows'", reason="#56")
     def test_wrong_encoding_detection_windows(self):
-        """Test for detecting the encoding of a windows file opened in ascii"""
+        """Test for detecting the encoding of a windows file opened in ascii."""
         filepath = p.join(io.DATA_DIR, "windows1252.csv")
         records = io.read_csv(filepath, encoding="ascii")
         assert self.row1 == next(records)
         assert self.row4 == next(records)
 
     def test_kwargs(self):
-        """Test for passing kwargs while reading csv files"""
+        """Test for passing kwargs while reading csv files."""
         filepath = p.join(io.DATA_DIR, "utf8.csv")
         kwargs = {"delimiter": ","}
         records = io.read_csv(filepath, **kwargs)
@@ -195,7 +201,7 @@ class TestUnicodeReader:
 
 
 class TestInput:
-    """Unit tests for reading files"""
+    """Unit tests for reading files."""
 
     def setup_method(self):
         self.cls_initialized = False
@@ -224,7 +230,7 @@ class TestInput:
         }
 
     def test_newline_json(self):  # pylint: disable=R0201
-        """Test for reading newline delimited JSON files"""
+        """Test for reading newline delimited JSON files."""
         expected = {
             "sepal_width": "3.5",
             "petal_width": "0.2",
@@ -243,7 +249,7 @@ class TestInput:
         assert {"a": 2, "b": 3} == next(records)
 
     def test_xls(self):
-        """Test for reading excel files"""
+        """Test for reading excel files."""
         filepath = p.join(io.DATA_DIR, "test.xlsx")
         records = io.read_xls(filepath, sanitize=True, sheet=0)
         assert self.sheet0 == next(records)
@@ -258,8 +264,239 @@ class TestInput:
         records = io.read_xls(filepath, sanitize=True, sheet=3, **kwargs)
         assert self.sheet1 == next(records)
 
+    @pytest.mark.parametrize("filename", ["test.xls", "test.xlsx"])
+    def test_xls_cell_types(self, filename: str) -> None:
+        """Test that xls and xlsx cells are formatted the same way."""
+        filepath = p.join(io.DATA_DIR, filename)
+        records = list(io.read_xls(filepath, sheet=1))
+        assert self.sheet1 == records[0]
+
+        # datetimes keep their time part (midnight datetimes are dates)
+        assert records[1]["datetime"] == "1943-12-31 14:57:13"
+        records = io.read_xls(filepath, sheet=1, dt_format="%Y%m%dT%H%M")
+        assert next(records)["datetime"] == "1915-12-31"
+        assert next(records)["datetime"] == "19431231T1457"
+        records = list(io.read_xls(filepath, sheet=1))
+
+        # whole numbers are floats even when stored as ints (as in xls files)
+        assert records[2]["integer"] == "40.0"
+        assert records[2]["float"] == "1.0"
+
+        # trailing empty cells are dropped unless `pad_rows` is set
+        assert "empty_column" not in records[0]
+        records = io.read_xls(filepath, sheet=1, pad_rows=True)
+        assert {**self.sheet1, "empty_column": ""} == next(records)
+
+    @pytest.mark.parametrize(
+        "value,expected",
+        [
+            (True, "True"),
+            (164, "164.0"),
+            (0.44, "0.44"),
+            (datetime(1943, 12, 31, 14, 57, 13), "1943-12-31 14:57:13"),
+            (datetime(1943, 12, 31), "1943-12-31"),
+            (date(1943, 12, 31), "1943-12-31"),
+            (time(4, 14), "04:14:00"),
+            (timedelta(hours=4, minutes=14), "04:14:00"),
+            (timedelta(days=1, hours=12), "36:00:00"),
+            (timedelta(hours=100, seconds=5.9), "100:00:05"),
+            (timedelta(0), "00:00:00"),
+            (timedelta(minutes=-90), "-01:30:00"),
+            ("text", "text"),
+        ],
+    )
+    def test_format_cell(self, value: io.CellValue, expected: str) -> None:
+        """Test formatting xls/xlsx cell values as strings."""
+        assert expected == io._format_cell(value)
+
+    @pytest.mark.parametrize(
+        "duration_format,expected",
+        [
+            ("{days}d {hours}h {minutes}m", "1d 12h 30m"),
+            ("{sign}{total_hours}:{minutes:02d}", "36:30"),
+        ],
+    )
+    def test_format_cell_duration_format(
+        self, duration_format: str, expected: str
+    ) -> None:
+        """Test formatting durations with a custom format."""
+        value = timedelta(days=1, hours=12, minutes=30)
+        assert expected == io._format_cell(value, duration_format=duration_format)
+
+    @pytest.mark.parametrize("opener", ["path", "rb", "BytesIO"])
+    def test_get_sheet(self, opener: str) -> None:
+        """Test opening a sheet of an xls/xlsx file."""
+        filepath = p.join(io.DATA_DIR, "test.xlsx")
+
+        if opener == "path":
+            sheet = io.get_sheet(filepath, 1)
+        else:
+            with open(filepath, "rb") as f:
+                fobj = f if opener == "rb" else BytesIO(f.read())
+                sheet = io.get_sheet(fobj, 1)
+
+        assert sheet.name == "sheet1"
+        values = [v for i, v in io.sanitize_sheet(sheet) if i == 1]
+        assert values[:3] == ["Chicago Tribune", "1915-12-31", "164.0"]
+
+    @pytest.mark.parametrize(
+        "kwargs,warns",
+        [
+            ({"time_format": "%H.%M"}, True),
+            ({"time_format": "%H.%M", "duration_format": "{total_hours}h"}, False),
+            ({}, False),
+        ],
+    )
+    def test_xls_duration_time_format_warning(
+        self, kwargs: dict[str, Any], warns: bool
+    ) -> None:
+        """Test warning when `time_format` may be expected to format durations."""
+
+        class Sheet:
+            def to_python(self, **kwargs: Any) -> list[list[Any]]:
+                return [["duration"], [timedelta(hours=1)], [timedelta(hours=2)]]
+
+        with warnings.catch_warnings(record=True) as caught:
+            warnings.simplefilter("always")
+            sheet = cast(CalamineSheet, Sheet())
+            values = [v for i, v in io.sanitize_sheet(sheet, **kwargs)]
+
+        msgs = [w for w in caught if "duration_format" in str(w.message)]
+        assert len(msgs) == (1 if warns else 0)
+        assert len(values) == 3
+
+    @pytest.mark.parametrize("filename", ["test.xls", "test.xlsx"])
+    def test_xls_formats(self, filename: str) -> None:
+        """Test custom date, datetime, and time formats."""
+        filepath = p.join(io.DATA_DIR, filename)
+        kwargs = {"date_format": "%d/%m/%Y", "dt_format": "%Y%m%dT%H%M"}
+        records = io.read_xls(filepath, sheet=1, time_format="%H.%M", **kwargs)
+        next(records)
+        record = next(records)
+        assert record["date"] == "31/12/1943"
+        assert record["datetime"] == "19431231T1457"
+        assert record["time"] == "14.57"
+
+    def test_xls_no_header(self) -> None:
+        """Test reading xls files without a header row."""
+        filepath = p.join(io.DATA_DIR, "test.xls")
+        records = io.read_xls(filepath, has_header=False)
+        assert next(records)["column_1"] == "Some Date"
+        assert next(records) == {
+            "column_1": "1982-05-04",
+            "column_2": "Iñtërnâtiônàližætiøn",
+            "column_3": "234.0",
+            "column_4": "Ādam",
+            "column_5": " ",
+        }
+
+    @pytest.mark.parametrize(
+        "kwargs,expected",
+        [
+            ({"first_row": 1}, ["US", "UK", "FR"]),
+            ({"first_row": 1, "last_row": 2}, ["US", "UK"]),
+            ({"first_row": 1, "last_row": -1}, ["US", "UK"]),
+            ({"first_row": 2, "has_header": False}, ["US", "UK", "FR"]),
+        ],
+    )
+    def test_xls_rows(self, kwargs: dict[str, Any], expected: list[str]) -> None:
+        """Test skipping rows above `first_row` and stopping at `last_row`."""
+        filepath = p.join(io.DATA_DIR, "headers.xlsx")
+        records = io.read_xls(filepath, sheet=0, **kwargs)
+        key = "column_1" if "has_header" in kwargs else "country"
+        assert expected == [r[key] for r in records]
+
+    def test_xls_non_text_headers(self) -> None:
+        """Test reading headers that are numbers or dates."""
+        filepath = p.join(io.DATA_DIR, "headers.xlsx")
+        expected = {"country": "US", "2019": "1.0", "2.5": "2.0", "2020-01-31": "3.0"}
+        assert expected == next(io.read_xls(filepath, sheet=1))
+
+        # e.g., when `first_row` points to a row of data
+        filepath = p.join(io.DATA_DIR, "test.xls")
+        records = io.read_xls(filepath, first_row=1, first_col=1)
+        assert {"Iñtërnâtiônàližætiøn": "", "234": "100.0", "Ādam": ""} == next(records)
+
+    @pytest.mark.parametrize(
+        "kwargs,expected",
+        [
+            ({}, {"Name": "c", "name": "b", "value": "1.0"}),
+            (
+                {"dedupe": True},
+                {"Name": "a", "name": "b", "Name_2": "c", "value": "1.0"},
+            ),
+            (
+                {"dedupe": True, "sanitize": True},
+                {"name": "a", "name_2": "b", "name_3": "c", "value": "1.0"},
+            ),
+        ],
+    )
+    def test_xls_dedupe(
+        self, kwargs: dict[str, bool], expected: dict[str, str]
+    ) -> None:
+        """Test deduplicating header names."""
+        filepath = p.join(io.DATA_DIR, "headers.xlsx")
+        assert expected == next(io.read_xls(filepath, sheet=2, **kwargs))
+
+    @pytest.mark.parametrize("filename", ["date1900.xlsx", "date1904.xlsx"])
+    def test_xls_date_systems(self, filename: str) -> None:
+        """Test reading workbooks that use the 1900 or 1904 date system."""
+        filepath = p.join(io.DATA_DIR, filename)
+        assert {"date": "1982-05-04"} == next(io.read_xls(filepath))
+
+    def test_xls_uncommon_cells(self) -> None:
+        """Test reading error, duration, percent, and negative number cells."""
+        filepath = p.join(io.DATA_DIR, "cell_types.xlsx")
+        assert next(io.read_xls(filepath)) == {
+            "error": "",
+            "short_duration": "04:14:00",
+            "long_duration": "36:00:00",
+            "percent": "0.25",
+            "negative": "-3.0",
+        }
+
+    def test_sanitize_sheet_mode(self) -> None:
+        """Test that `sanitize_sheet`'s `mode` is deprecated."""
+        sheet = io.get_sheet(p.join(io.DATA_DIR, "test.xls"))
+
+        with pytest.warns(DeprecationWarning, match="`mode` is ignored"):
+            values = [v for i, v in io.sanitize_sheet(sheet, 0) if i == 1]
+
+        assert values[0] == "1982-05-04"
+
+    @pytest.mark.parametrize("kwarg", ["encoding", "on_demand"])
+    def test_xls_ignored_kwargs(self, kwarg: str) -> None:
+        """Test that ignored xls kwargs are deprecated."""
+        filepath = p.join(io.DATA_DIR, "test.xls")
+
+        with pytest.warns(DeprecationWarning, match=f"`{kwarg}` is ignored"):
+            records = io.read_xls(filepath, sanitize=True, **{kwarg: "utf-8"})
+            assert self.sheet0 == next(records)
+
+    def test_xls_no_deprecation_warning(self, recwarn: pytest.WarningsRecorder) -> None:
+        """Test that reading xls files without ignored kwargs doesn't warn."""
+        filepath = p.join(io.DATA_DIR, "test.xls")
+        assert self.sheet0 == next(io.read_xls(filepath, sanitize=True))
+        assert not [w for w in recwarn if w.category is DeprecationWarning]
+
+    @pytest.mark.parametrize("filename", ["test.xls", "test.xlsx"])
+    @pytest.mark.parametrize("opener", ["r", "rb", "r+b", "BytesIO"])
+    def test_xls_file_objects(self, filename: str, opener: str) -> None:
+        """Test reading xls/xlsx files from file like objects."""
+        filepath = p.join(io.DATA_DIR, filename)
+
+        if opener == "BytesIO":
+            with open(filepath, "rb") as f:
+                fobj = BytesIO(f.read())
+        else:
+            fobj = open(filepath, opener)
+
+        with fobj:
+            records = io.read_xls(fobj, sanitize=True, sheet=0)
+            assert self.sheet0 == next(records)
+
     def test_csv(self):
-        """Test for reading csv files"""
+        """Test for reading csv files."""
         filepath = p.join(io.DATA_DIR, "no_header_row.csv")
         records = io.read_csv(filepath, has_header=False)
         expected = {"column_1": "1", "column_2": "2", "column_3": "3"}
@@ -285,7 +522,7 @@ class TestInput:
         assert expected == next(records)
 
     def test_csv_last_row(self):
-        """Test for reading csv files with last_row option"""
+        """Test for reading csv files with last_row option."""
         filepath = p.join(io.DATA_DIR, "iris.csv")
         expected = {
             "sepal_width": "3.5",
@@ -308,7 +545,7 @@ class TestInput:
         assert 100 == len(records)
 
     def test_dbf(self):  # pylint: disable=R0201
-        """Test for reading dbf files"""
+        """Test for reading dbf files."""
         filepath = p.join(io.DATA_DIR, "test.dbf")
 
         with open(filepath, "rb") as f:
@@ -330,8 +567,91 @@ class TestInput:
 
             assert expected == next(records)
 
+    @pytest.mark.parametrize(
+        "mode,encoding,position",
+        [("r", "latin-1", 0), ("rb", None, 100), ("rb", None, 0)],
+    )
+    def test_dbf_file_objects(
+        self, mode: str, encoding: str | None, position: int
+    ) -> None:
+        """Test reading dbf file objects in any mode, position, or with `load`."""
+        filepath = p.join(io.DATA_DIR, "test.dbf")
+
+        with open(filepath, mode, encoding=encoding) as f:
+            f.seek(position)
+            records = list(io.read_dbf(f, sanitize=True, load=True))
+
+        assert len(records) == 8
+        assert records[0]["geoid10"] == "2708"
+
+    def test_dbf_attributes(self) -> None:
+        """Test the attributes of a dbf table."""
+        with open(p.join(io.DATA_DIR, "test.dbf"), "rb") as f:
+            table = dbf.DBF2(f)
+
+        assert table.name == "test"
+        assert str(table.date) == "2010-12-03"
+        assert table.encoding == "ascii"
+        assert len(table.field_names) == 12
+
+        with pytest.raises(AttributeError):
+            getattr(table, "nonexistent")
+
+    def test_dbf_ignorecase(self, tmp_path: Path) -> None:
+        """Test finding dbf files regardless of their file name's case."""
+        shutil.copy(p.join(io.DATA_DIR, "test.dbf"), tmp_path / "TEST.DBF")
+        records = io.read_dbf(str(tmp_path / "test.dbf"))
+        assert next(records)["GEOID10"] == "2708"
+
+        with open(tmp_path / "TEST.DBF", "rb") as f:
+            assert next(io.read_dbf(f))["GEOID10"] == "2708"
+
+    def test_dbf_errors(self, tmp_path: Path) -> None:
+        """Test reading missing files, BytesIO objects, and unknown kwargs."""
+        filepath = p.join(io.DATA_DIR, "test.dbf")
+
+        with pytest.raises(DBFNotFound):
+            next(io.read_dbf(str(tmp_path / "missing.dbf")))
+
+        with pytest.raises(TypeError):
+            with open(filepath, "rb") as f:
+                next(io.read_dbf(BytesIO(f.read())))
+
+        with pytest.raises(TypeError):
+            next(io.read_dbf(filepath, bogus=True))
+
+        with pytest.raises(TypeError):
+            with open(filepath, "rb") as f:
+                next(io.read_dbf(f, bogus=True))
+
+    def test_html_empty_table(self) -> None:
+        """Test reading an html table without rows."""
+        assert [] == list(io.read_html(StringIO("<table></table>")))
+
+    def test_mdb(self, monkeypatch: pytest.MonkeyPatch) -> None:
+        """Test reading an mdb table via (faked) mdbtools."""
+
+        class Process:
+            def __init__(self, *args: Any, **kwargs: Any) -> None:
+                self.stdout = StringIO("Name,Value\nalpha,1\nbeta,2\n")
+
+        monkeypatch.setattr(io, "check_output", lambda args: b"table1\n")
+        monkeypatch.setattr(io, "Popen", Process)
+        records = io.read_mdb("file.mdb", sanitize=True)
+        expected = [{"name": "alpha", "value": "1"}, {"name": "beta", "value": "2"}]
+        assert expected == list(records)
+
+    def test_mdb_without_mdbtools(self, monkeypatch: pytest.MonkeyPatch) -> None:
+        """Test reading an mdb file when mdbtools isn't installed."""
+
+        def check_output(args: list[str]) -> bytes:
+            raise OSError
+
+        monkeypatch.setattr(io, "check_output", check_output)
+        assert [None] == list(io.read_mdb("file.mdb"))
+
     def test_vertical_table(self):  # pylint: disable=R0201
-        """Test for reading a vertical html table"""
+        """Test for reading a vertical html table."""
         filepath = p.join(io.DATA_DIR, "vertical_table.html")
         records = io.read_html(filepath, vertical=True)
         assert "See IBM products" == next(records)["Products"]
@@ -341,7 +661,7 @@ class TestInput:
             next(records)
 
     def test_excel_html_export(self):  # pylint: disable=R0201
-        """Test for reading an html table exported from excel"""
+        """Test for reading an html table exported from excel."""
         filepath = p.join(io.DATA_DIR, "test.htm")
         records = io.read_html(filepath, sanitize=True, first_row_as_header=True)
 
@@ -355,7 +675,7 @@ class TestInput:
         assert expected == next(records)
 
     def test_get_reader(self):  # pylint: disable=R0201
-        """Test for reading a file via the reader selector"""
+        """Test for reading a file via the reader selector."""
         assert callable(io.get_reader("csv"))
 
         with pytest.raises(KeyError):
@@ -363,7 +683,7 @@ class TestInput:
 
     @pytest.mark.xfail("platform.system() == 'Windows'", reason="#56")
     def test_opened_files(self):
-        """Test for reading open files"""
+        """Test for reading open files."""
         filepath = p.join(io.DATA_DIR, "test.csv")
 
         with open(filepath, encoding="utf-8") as f:
@@ -412,7 +732,7 @@ class TestInput:
 
 
 class TestUrlopen:
-    """Unit tests for reading files with urlopen"""
+    """Unit tests for reading files with urlopen."""
 
     def setup_method(self):
         self.cls_initialized = False
@@ -421,7 +741,7 @@ class TestUrlopen:
 
     @pytest.mark.xfail("platform.system() == 'Windows'", reason="#56")
     def test_urlopen_utf8(self):
-        """Test for reading utf-8 files"""
+        """Test for reading utf-8 files."""
         filepath = p.join(io.DATA_DIR, "utf8.csv")
 
         with closing(urlopen(f"file://{filepath}")) as response:
@@ -432,7 +752,7 @@ class TestUrlopen:
 
     @pytest.mark.xfail("platform.system() == 'Windows'", reason="#56")
     def test_urlopen_latin1(self):
-        """Test for reading latin-1 files"""
+        """Test for reading latin-1 files."""
         filepath = p.join(io.DATA_DIR, "latin1.csv")
 
         with closing(urlopen(f"file://{filepath}")) as response:
@@ -450,7 +770,7 @@ class TestUrlopen:
 
 
 class TestBytes:
-    """Unit tests for reading byte streams"""
+    """Unit tests for reading byte streams."""
 
     def setup_method(self):
         self.cls_initialized = False
@@ -466,7 +786,7 @@ class TestBytes:
         }
 
     def test_bytes_io(self):
-        """Test for reading BytesIO"""
+        """Test for reading BytesIO."""
         with open(p.join(io.DATA_DIR, "utf8.csv"), "rb") as f:
             b = BytesIO(f.read())
             records = io.read_csv(b, sanitize=True)
@@ -474,14 +794,14 @@ class TestBytes:
             assert self.row2 == next(records)
 
     def test_bytes(self):
-        """Test for reading bytes mode opened file"""
+        """Test for reading bytes mode opened file."""
         with open(p.join(io.DATA_DIR, "test.csv"), "rb") as f:
             records = io.read_csv(f, sanitize=True)
             assert self.sheet0_alt == next(records)
 
 
 class TestGeoJSON:
-    """Unit tests for reading GeoJSON"""
+    """Unit tests for reading GeoJSON."""
 
     def setup_method(self):
         self.cls_initialized = False
@@ -498,7 +818,7 @@ class TestGeoJSON:
         self.filepaths = [p.join(io.DATA_DIR, fname.format(n)) for n in names]
 
     def test_geojson(self):
-        """Test for reading GeoJSON files"""
+        """Test for reading GeoJSON files."""
         expected = {
             "id": 6635402,
             "iso3": "ABW",
@@ -520,7 +840,7 @@ class TestGeoJSON:
             assert record["lat"] == record["lat"]
 
     def test_geojson_with_key(self):
-        """Test for reading GeoJSON files with a key"""
+        """Test for reading GeoJSON files with a key."""
         for filepath in self.filepaths:
             records = io.read_geojson(filepath)
             f = cv.records2geojson(records, key="id")
@@ -546,7 +866,7 @@ class TestGeoJSON:
                     assert 2 == len(geometry["coordinates"][0][0])
 
     def test_geojson_with_crs(self):
-        """Test for reading GeoJSON files with CRS"""
+        """Test for reading GeoJSON files with CRS."""
         records = io.read_geojson(self.filepath)
         f = cv.records2geojson(records, crs="EPSG:4269")
         geojson = loads(f.read())
@@ -557,11 +877,11 @@ class TestGeoJSON:
 
 
 class TestOutput:
-    """Unit tests for writing files"""
+    """Unit tests for writing files."""
 
     @responses.activate  # pylint: disable=E1101
     def test_write(self):  # pylint: disable=R0201
-        """Test for writing to a file"""
+        """Test for writing to a file."""
         url = "http://google.com"
         body = '<!doctype html><html itemtype="http://schema.org/page">'
         content1 = StringIO("Iñtërnâtiônàližætiøn")

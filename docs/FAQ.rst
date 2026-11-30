@@ -171,8 +171,8 @@ encoding if it is anything other than ``utf-8``, e.g.,
     >>> from io import open
     >>> from meza import io
 
-    >>> with open('path/to/file.xlsx') as f:
-    ...     records = io.read_xls(f, encoding='latin-1')
+    >>> with open('path/to/file.csv') as f:
+    ...     records = io.read_csv(f, encoding='latin-1')
 
 Kwargs
 ^^^^^^
@@ -184,7 +184,7 @@ the most common ones.
 kwarg       type  description                                                   default  implementing readers
 ==========  ====  ============================================================  =======  =====================================================================================================
 mode        str   File open mode                                                rU       read_csv, read_fixed_fmt, read_geojson, read_html, read_json, read_tsv, read_xls, read_yaml
-encoding    str   File encoding                                                 utf-8    read_csv, read_dbf, read_fixed_fmt, read_geojson, read_html, read_json, read_tsv, read_xls, read_yaml
+encoding    str   File encoding                                                 utf-8    read_csv, read_dbf, read_fixed_fmt, read_geojson, read_html, read_json, read_tsv, read_yaml
 has_header  bool  Data has a header row?                                        True     read_csv, read_fixed_fmt, read_tsv, read_xls
 first_row   int   First row to read (zero indexed)                              0        read_csv, read_fixed_fmt, read_tsv, read_xls
 last_row    int   Last row to read (zero indexed, negative counts from the end) 0        read_csv, read_fixed_fmt, read_tsv, read_xls

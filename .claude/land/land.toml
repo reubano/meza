@@ -1,0 +1,36 @@
+lock = "meza-gate.lock"
+source = "meza"
+base_branches = ["main", "origin/main"]
+
+[[gate]]
+name = "prettify"
+command = "sh -c 'ruff check --fix-only && ruff format'"
+mutates = true
+
+[[gate]]
+name = "style"
+command = "tox -e py312-style"
+
+[[gate]]
+name = "docs"
+command = "tox -e docs"
+
+[[gate]]
+name = "types"
+command = "tox -e types"
+# basedpyright drops fixed errors from .basedpyright/baseline.json
+mutates = true
+unread = [[".claude"], [".", ":!*.py", ":!*.pyi", ":!pyproject.toml", ":!setup.cfg", ":!tox.ini", ":!.basedpyright"]]
+
+[[gate]]
+name = "test"
+command = "tox -e py312,py312-optional"
+lock = true
+
+[[rehearse.build]]
+label = "undefined names"
+command = "ruff check --isolated --select F821,F822,F823 meza"
+
+[[rehearse.build]]
+label = "import"
+command = "python -c 'import meza'"

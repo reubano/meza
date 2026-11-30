@@ -184,7 +184,7 @@ keys corresponding to the column names.
     """Read the 2nd sheet of an xlsx file object opened in binary mode"""
     # Note: sheets are zero indexed
     >>> with open('path/to/file.xlsx') as f:
-    ...     records = io.read_xls(f, encoding='utf-8', sheet=1)
+    ...     records = io.read_xls(f, sheet=1)
     ...     first_row = next(records)
     ...     # do something with the `first_row`
 

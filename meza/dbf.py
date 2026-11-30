@@ -1,11 +1,7 @@
 #!/usr/bin/env python
 # vim: sw=4:ts=4:expandtab
 
-"""
-meza.dbf
-~~~~~~~~
-
-Provides methods for reading dbf files
+"""Provides methods for reading dbf files.
 
 Examples:
     basic usage::
@@ -22,70 +18,35 @@ Attributes:
     ENCODING (str): Default file encoding.
 """
 
+from __future__ import annotations
+
 from os import path as p
-from datetime import date
+from typing import IO, Any
 
 from dbfread import DBF
-from dbfread.dbf import expand_year
-from dbfread.exceptions import DBFNotFound
-from dbfread.field_parser import FieldParser
-from dbfread.ifiles import ifind
 
 
 class DBF2(DBF):
-    """Reads DBF tables (dBase, Visual FoxPro, or FoxBase+ files)"""
+    """Reads DBF tables (dBase, Visual FoxPro, or FoxBase+ files) as dicts.
 
-    def __init__(self, filepath, **kwargs):
-        """DBF2 constructor
+    Args:
+        filepath: The dbf file path, or a file object with a file name.
 
-        Args:
-            filepath (str): The dbf file path or file like object.
-            kwargs: Keyword arguments that are passed to the DBF reader.
+    Kwargs:
+        load (bool): Load all records into memory (default: False).
+        encoding (str): Character encoding (default: parsed from the `language_driver`).
+        lowernames (bool): Convert field names to lower case (default: False).
+        ignorecase (bool): Treat the file name as case insensitive (default: True).
 
-        Kwargs:
-            load (bool): Load all records into memory (default: false).
-            encoding (bool): Character encoding (default: None, parsed from
-                the `language_driver`).
+        ignore_missing_memofile (bool): Suppress `MissingMemoFile` exceptions (default:
+            False).
 
-            sanitize (bool): Convert field names to lower case
-                (default: False).
-            ignorecase (bool): Treat file name as case insensitive
-                (default: true).
-            ignore_missing_memofile (bool): Suppress `MissingMemoFile`
-                exceptions (default: False).
-        """
-        try:
-            kwargs["recfactory"] = dict
-            return super().__init__(filepath, **kwargs)
-        except (AttributeError, TypeError):
-            filename = filepath.name
+        kwargs: Other `dbfread.DBF` options, e.g., `char_decode_errors`.
+    """
 
-        defaults = {"ignorecase": True, "parserclass": FieldParser, "recfactory": dict}
+    def __init__(self, filepath: str | IO[Any], **kwargs: Any) -> None:
+        kwargs["recfactory"] = dict
 
-        [kwargs.setdefault(k1, v1) for k1, v1 in defaults.items()]
-        [self.__setattr__(k2, v2) for k2, v2 in kwargs.items()]
-        self.name = p.splitext(p.basename(filename))[0].lower()
-        self.filename = ifind(filename) if self.ignorecase else filename
-
-        if not self.filename:
-            raise DBFNotFound(f"could not find file {filename!r}")
-
-        self.fields = []
-        self.field_names = []
-        self._read_headers(filepath, self.ignore_missing_memofile)
-        self._check_headers()
-
-        try:
-            year = expand_year(self.header.year)
-        except ValueError:
-            self.date = None
-        else:
-            self.date = date(year, self.header.month, self.header.day)
-
-        self.memofilename = self._get_memofilename()
-
-        if self.load:
-            self.load()
-
-    def __getattr__(self, name):
-        return None
+        # `dbfread` reads records by reopening the file by name, so a file
+        # object is only usable through its `name`
+        super().__init__(getattr(filepath, "name", filepath), **kwargs)

@@ -1,11 +1,7 @@
 #!/usr/bin/env python
 # vim: sw=4:ts=4:expandtab
 
-"""
-meza.compat
-~~~~~~~~~~~~
-
-Provides methods for encoding/decoding content
+"""Provides methods for encoding/decoding content.
 
 Examples:
     basic usage::
@@ -15,6 +11,7 @@ Examples:
         >>> encode('some text') == b'some text'
         True
 """
+
 import codecs
 import sys
 
@@ -25,11 +22,13 @@ ENCODER = lambda encoding: codecs.getincrementalencoder(encoding)()
 
 
 def decode(content, encoding=ENCODING):
-    """Decode bytes into unicode text
+    """Decodes bytes into unicode text.
 
     Args:
         content (scalar): the content to analyze
-        encoding (str)
+
+    Kwargs:
+        encoding (str): The encoding to decode with (default: ENCODING).
 
     Returns:
         unicode
@@ -52,10 +51,13 @@ def decode(content, encoding=ENCODING):
 
 
 def encode(content, encoding=ENCODING):
-    """Encodes unicode (or ints) into bytes
+    """Encodes unicode (or ints) into bytes.
 
     Args:
         content (scalar): A string or int
+
+    Kwargs:
+        encoding (str): The encoding to encode with (default: ENCODING).
 
     Examples:
         >>> encode('Hello World!') == b'Hello World!'

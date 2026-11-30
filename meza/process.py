@@ -1,11 +1,7 @@
 #!/usr/bin/env python
 # vim: sw=4:ts=4:expandtab
 
-"""
-meza.process
-~~~~~~~~~~~~
-
-Provides methods for processing `records`, i.e., tabular data.
+"""Provides methods for processing `records`, i.e., tabular data.
 
 Examples:
     basic usage::
@@ -18,9 +14,9 @@ Examples:
         True
 
 Attributes:
-    CURRENCIES [tuple(unicode)]: Currency symbols to remove from decimal
-        strings.
+    CURRENCIES [tuple(unicode)]: Currency symbols to remove from decimal strings.
 """
+
 import itertools as it
 import hashlib
 
@@ -40,29 +36,33 @@ def type_cast(records, types=None, warn=False, **kwargs):
     """Casts record entries based on field types.
 
     Args:
-        records (Iter[dict]): Rows of data whose keys are the field names.
-            E.g., output from any `meza.io` read function.
+        records (Iter[dict]): Rows of data whose keys are the field names. E.g., output
+            from any `meza.io` read function.
 
-        types (Iter[dict]): Field types (`guess_type_by_field` or
-            `guess_type_by_value` output).
+    Kwargs:
+        types (Iter[dict]): Field types (`guess_type_by_field` or `guess_type_by_value`
+            output).
 
         warn (bool): Raise error if value can't be cast (default: False).
+
+        kwargs (Any): Keyword arguments passed to each type's converter, e.g.,
+            `dateutil.parser.parse` options for dates.
 
     Yields:
         dict: Type casted record. A row of data whose keys are the field names.
 
-    See also:
-        `meza.process.detect_types`
-        `meza.process.json_recode`
-        `meza.typetools.guess_type_by_field`
-        `meza.typetools.guess_type_by_value`
-        `meza.convert.to_int`
-        `meza.convert.to_float`
-        `meza.convert.to_decimal`
-        `meza.convert.to_date`
-        `meza.convert.to_time`
-        `meza.convert.to_datetime`
-        `meza.convert.to_bool`
+    See Also:
+        - `meza.process.detect_types`
+        - `meza.process.json_recode`
+        - `meza.typetools.guess_type_by_field`
+        - `meza.typetools.guess_type_by_value`
+        - `meza.convert.to_int`
+        - `meza.convert.to_float`
+        - `meza.convert.to_decimal`
+        - `meza.convert.to_date`
+        - `meza.convert.to_time`
+        - `meza.convert.to_datetime`
+        - `meza.convert.to_bool`
 
     Examples:
         >>> import datetime
@@ -110,24 +110,28 @@ def type_cast(records, types=None, warn=False, **kwargs):
     types = types or []
     field_types = {t["id"]: t["type"] for t in types}
 
+    for t in types:
+        if t["type"] not in switch:
+            raise ValueError(f"Unknown type `{t['type']}` for field `{t['id']}`.")
+
     for row in records:
         tups = ((k, field_types.get(k, "iden"), v) for k, v in row.items())
-        yield {k: switch.get(t)(v, warn=warn, **kwargs) for k, t, v in tups}
+        yield {k: switch[t](v, warn=warn, **kwargs) for k, t, v in tups}
 
 
 def json_recode(records):
-    """JSON dump and then load record entries using custom JSONEncoder.
+    """JSON dumps and then loads record entries using custom JSONEncoder.
 
     Args:
-        records (Iter[dict]): Rows of data whose keys are the field names.
-            E.g., output from any `meza.io` read function.
+        records (Iter[dict]): Rows of data whose keys are the field names. E.g., output
+            from any `meza.io` read function.
 
     Yields:
-        dict: JSON dumped and loaded record. A row of data whose keys are the
-            field names.
+        dict: JSON dumped and loaded record. A row of data whose keys are the field
+            names.
 
-    See also:
-        `meza.process.type_cast`
+    See Also:
+        - `meza.process.type_cast`
 
     Examples:
         >>> import datetime
@@ -149,7 +153,8 @@ def json_recode(records):
         ...     'text': 'Iñtërnâtiônàližætiøn',
         ...     'date': '1982-05-04',
         ...     'time': '02:30:00',
-        ...     'datetime': '1982-05-04 14:00:00'}
+        ...     'datetime': '1982-05-04 14:00:00',
+        ... }
         True
     """
     encoder = partial(dumps, cls=ft.CustomEncoder, ensure_ascii=False)
@@ -159,26 +164,27 @@ def json_recode(records):
 
 
 def gen_confidences(tally, types, a=1):
-    """Calculates confidence using a logarithmic function which asymptotically
-    approaches 1.
+    """Calculates confidence using a logarithmic function.
+
+    The function asymptotically approaches 1.
 
     Args:
-        tally (dict): Rows of data whose keys are the field names and whose
-            values is a dict of types and counts.
+        tally (dict): Rows of data whose keys are the field names and whose values is a
+            dict of types and counts.
 
-        types (Iter[dicts]): Field types (`guess_type_by_field` or
-            `guess_type_by_value` output).
+        types (Iter[dicts]): Field types (`guess_type_by_field` or `guess_type_by_value`
+            output).
 
-        a (int): logarithmic weighting, a higher value will converge faster
-            (default: 1)
+    Kwargs:
+        a (int): logarithmic weighting, a higher value will converge faster (default: 1)
 
     Returns:
         Iter(decimal): Generator of confidences
 
-    See also:
-        `meza.typetools.guess_type_by_field`
-        `meza.typetools.guess_type_by_value`
-        `meza.process.detect_types`
+    See Also:
+        - `meza.typetools.guess_type_by_field`
+        - `meza.typetools.guess_type_by_value`
+        - `meza.process.detect_types`
 
     Examples:
         >>> from decimal import Decimal
@@ -186,13 +192,12 @@ def gen_confidences(tally, types, a=1):
         >>> record = {'field_1': 'None', 'field_2': 'false'}
         >>> types = [
         ...     {'id': 'field_1', 'type': 'null'},
-        ...     {'id': 'field_2', 'type': 'bool'}]
+        ...     {'id': 'field_2', 'type': 'bool'},
+        ... ]
         >>> tally = {'field_1': {'null': 3}, 'field_2': {'bool': 2}}
-        >>> set(gen_confidences(tally, types)) == {
-        ...     Decimal('0.52'), Decimal('0.58')}
+        >>> set(gen_confidences(tally, types)) == {Decimal('0.52'), Decimal('0.58')}
         True
-        >>> set(gen_confidences(tally, types, 5)) == {
-        ...     Decimal('0.85'), Decimal('0.87')}
+        >>> set(gen_confidences(tally, types, 5)) == {Decimal('0.85'), Decimal('0.87')}
         True
     """
     # http://math.stackexchange.com/a/354879
@@ -201,18 +206,19 @@ def gen_confidences(tally, types, a=1):
 
 
 def gen_types(tally):
-    """Selects the field type with the highest count. Also intelligently
-    merges compatible types, e.g., 4 ints and 1 floats --> float.
+    """Selects the field type with the highest count.
+
+    Also intelligently merges compatible types, e.g., 4 ints and 1 floats --> float.
 
     Args:
-        tally (dict): Rows of data whose keys are the field names and whose
-            data is a dict of types and counts.
+        tally (dict): Rows of data whose keys are the field names and whose data is a
+            dict of types and counts.
 
     Yields:
         dict: Field type. The parsed field and its type.
 
-    See also:
-        `meza.process.detect_types`
+    See Also:
+        - `meza.process.detect_types`
 
     Examples:
         >>> tally = {
@@ -220,7 +226,8 @@ def gen_types(tally):
         ...     'field_2': {'bool': 2, 'int': 4},
         ...     'field_3': {'float': 1, 'int': 5},
         ...     'field_4': {'float': 1, 'time': 2},
-        ...     'field_5': {'date': 1, 'time': 2}}
+        ...     'field_5': {'date': 1, 'time': 2},
+        ... }
         >>> types = sorted(gen_types(tally), key=itemgetter('id'))
         >>> types[0] == {'id': 'field_1', 'type': 'bool'}
         True
@@ -233,7 +240,6 @@ def gen_types(tally):
         >>> types[4] == {'id': 'field_5', 'type': 'datetime'}
         True
     """
-
     comp_types = [
         ({"float", "int"}, "float"),
         ({"date", "time", "datetime"}, "datetime"),
@@ -261,37 +267,41 @@ def gen_types(tally):
 
 
 def detect_types(records, min_conf=0.95, hweight=6, max_iter=100):
-    """Detects record types by selecting the first type which reaches the
-    minimum confidence level (based on number of hits).
+    """Detects record types.
+
+    Selects the first type which reaches the minimum confidence level (based on number
+    of hits).
 
     Args:
-        records (Iter[dict]): Rows of data whose keys are the field names.
-            E.g., output from any `meza.io` read function.
+        records (Iter[dict]): Rows of data whose keys are the field names. E.g., output
+            from any `meza.io` read function.
 
-        min_conf (float): minimum confidence level, a lower value will
-            converge faster (default: 0.95)
+    Kwargs:
+        min_conf (float): minimum confidence level, a lower value will converge faster
+            (default: 0.95)
 
-        hweight (int): weight to give header row, a higher value will
-            converge faster (default: 6).
 
-            detect_types(records, 0.9, 3)['count'] == 23
-            detect_types(records, 0.9, 4)['count'] == 10
-            detect_types(records, 0.9, 5)['count'] == 6
-            detect_types(records, 0.95, 5)['count'] == 31
-            detect_types(records, 0.95, 6)['count'] == 17
-            detect_types(records, 0.95, 7)['count'] == 11
+        hweight (int): weight to give header row, a higher value will converge faster
+            (default: 6). E.g.,
+
+            - detect_types(records, 0.9, 3)['count'] == 23
+            - detect_types(records, 0.9, 4)['count'] == 10
+            - detect_types(records, 0.9, 5)['count'] == 6
+            - detect_types(records, 0.95, 5)['count'] == 31
+            - detect_types(records, 0.95, 6)['count'] == 17
+            - detect_types(records, 0.95, 7)['count'] == 11
 
         max_iter (int): maximum number of iterations to perform (default: 100)
 
     Returns:
         tuple(Iter[dict], dict): Tuple of records and the result
 
-    See also:
-        `meza.process.type_cast`
-        `meza.process.gen_types`
-        `meza.process.gen_confidences`
-        `meza.typetools.guess_type_by_field`
-        `meza.typetools.guess_type_by_value`
+    See Also:
+        - `meza.process.type_cast`
+        - `meza.process.gen_types`
+        - `meza.process.gen_confidences`
+        - `meza.typetools.guess_type_by_field`
+        - `meza.typetools.guess_type_by_value`
 
     Examples:
         >>> record = {
@@ -307,8 +317,15 @@ def detect_types(records, min_conf=0.95, hweight=6, max_iter=100):
         >>> records = it.repeat(record)
         >>> types = detect_types(records)[1]['types']
         >>> set(t['id'] for t in types) == {
-        ...     'int', 'text', 'float', 'datetime', 'bool', 'time',
-        ...     'date', 'null'}
+        ...     'int',
+        ...     'text',
+        ...     'float',
+        ...     'datetime',
+        ...     'bool',
+        ...     'time',
+        ...     'date',
+        ...     'null',
+        ... }
         True
         >>> all(t['id'] == t['type'] for t in types)
         True
@@ -316,6 +333,7 @@ def detect_types(records, min_conf=0.95, hweight=6, max_iter=100):
     records = iter(records)
     tally = {}
     consumed = []
+    types, confidence, count = [], 0, 0
 
     if hweight < 1:
         raise ValueError("`hweight` must be greater than or equal to 1!")
@@ -352,42 +370,41 @@ def detect_types(records, min_conf=0.95, hweight=6, max_iter=100):
         "confidence": confidence,
         "types": types,
         "count": count,
-        "accurate": confidence >= min_conf,
+        "accurate": count > 0 and confidence >= min_conf,
     }
 
     return records, result
 
 
 def fillempty(records, value=None, method=None, limit=None, fields=None):
-    """Replaces missing data with either a single value or by front/back/side
-    filling.
+    """Replaces missing data.
+
+    Uses either a single value or front/back/side filling.
 
     Args:
-        records (Iter[dict]): Rows of data whose keys are the field names.
-            E.g., output from any `meza.io` read function.
+        records (Iter[dict]): Rows of data whose keys are the field names. E.g., output
+            from any `meza.io` read function.
 
     Kwargs:
         value (str): Value to use to fill holes (default: None).
-        method (str): Fill method, one of either {'front', 'back'} or a column
-            name (default: None). `front` propagates the last valid
-            value forward. `back` propagates the next valid value
-            backwards. If given a column name, that column's current value
-            will be used.
 
+        method (str): Fill method, one of either {'front', 'back'} or a column name
+            (default: None). `front` propagates the last valid value forward. `back`
+            propagates the next valid value backwards. If given a column name, that
+            column's current value will be used.
             *************************************************
             * Note: if `back` is selected, all records will *
             * be read into memory. Use with caution.        *
             *************************************************
 
         limit (int): Max number of consecutive rows to fill (default: None).
-        fields (Seq[str]): Names of the columns to fill (default: None, i.e.,
-            all).
+        fields (Seq[str]): Names of the columns to fill (default: None, i.e., all).
 
     Yields:
         dict: Record. A row of data whose keys are the field names.
 
-    See also:
-        `meza.fntools.fill`
+    See Also:
+        - `meza.fntools.fill`
 
     Examples:
         >>> record = {'a': '1', 'b': '27', 'c': ''}
@@ -432,61 +449,59 @@ def fillempty(records, value=None, method=None, limit=None, fields=None):
 
 
 def merge(records, **kwargs):
-    """Merges `records` and optionally combines specified keys using a
-    specified binary operator.
+    """Merges `records` and optionally combines specified keys.
+
+    Keys are combined using a specified binary operator.
 
     http://codereview.stackexchange.com/a/85822/71049
     http://stackoverflow.com/a/31812635/408556
     http://stackoverflow.com/a/3936548/408556
 
     Args:
-        records (Iter[dict]): Rows of data whose keys are the field names.
-            E.g., output from any `meza.io` read function.
-
-        kwargs (dict): keyword arguments
+        records (Iter[dict]): Rows of data whose keys are the field names. E.g., output
+            from any `meza.io` read function.
 
     Kwargs:
-        pred (func): Predicate. Value of the `key` to combine. Can optionally
-            be a function which receives the current key and should return
-            `True` if overlapping values should be combined. Can optionally be
-            a keyfunc which receives a record. In this case, the entries will
-            be combined if the value obtained after applying keyfunc to the
-            record equals the current value. Requires that `op` is set.
+        pred (func): Predicate. Value of the `key` to combine. Can optionally be a
+            function which receives the current key and should return `True` if
+            overlapping values should be combined. Can optionally be a keyfunc which
+            receives a record. In this case, the entries will be combined if the value
+            obtained after applying keyfunc to the record equals the current value.
+            Requires that `op` is set.
 
-            If not set, no records will be combined.
+            If not set, no records will be combined. If a key occurs in multiple records
+            and isn't combined, it will be overwritten by the last record.
 
-            If a key occurs in multiple records and isn't combined, it will be
-            overwritten by the last record.
-
-        op (func): Receives a list of 2 values from overlapping keys and should
-            return the combined value. Common operators are `sum`, `min`,
-            `max`, etc. Requires that `pred` is set. If a key is not
-            present in a record, the value from `default` will be used. Note,
-            since `op` applied inside of `reduce`, it may not perform as
-            expected for all functions for more than 2 records. E.g. a mean
-            function will be applied as follows:
+        op (func): Receives a list of 2 values from overlapping keys and should return
+            the combined value. Common operators are `sum`, `min`, `max`, etc. Requires
+            that `pred` is set. If a key is not present in a record, the value from
+            `default` will be used. Note, since `op` applied inside of `reduce`, it may
+            not perform as expected for all functions for more than 2 records. E.g. a
+            mean function will be applied as follows:
 
                 mean([1, 2, 3]) --> mean([mean([1, 2]), 3])
 
             You would expect to get 2, but will instead get 2.25.
 
-        default (int or str): default value to use in `op` for missing keys
-            (default: 0).
+        default (int or str): default value to use in `op` for missing keys (default:
+            0).
+
+        kwargs (Any): keyword arguments
 
     Returns:
         dict: merged record
 
-    See also:
-        `meza.process.aggregate`
-        `meza.process.join`
-        `meza.fntools.combine`
+    See Also:
+        - `meza.process.aggregate`
+        - `meza.process.join`
+        - `meza.fntools.combine`
 
     Examples:
         >>> records = [
         ...     {'a': 'item', 'amount': 200},
         ...     {'a': 'item', 'amount': 300},
-        ...     {'a': 'item', 'amount': 400}]
-        ...
+        ...     {'a': 'item', 'amount': 400},
+        ... ]
         >>> merge(records, pred='amount', op=sum)['amount'] == 900
         True
         >>> merge(records)['amount'] == 400
@@ -514,23 +529,24 @@ def aggregate(records, key, op, default=0):
     """Aggregates `records` on a specified key.
 
     Args:
-        records (Iter[dict]): Rows of data whose keys are the field names.
-            E.g., output from any `meza.io` read function.
+        records (Iter[dict]): Rows of data whose keys are the field names. E.g., output
+            from any `meza.io` read function.
 
         key (str): The field to aggregate
 
-        op (func): Aggregation function. Receives a list of all non-null values
-            and should return the combined value. Common operators are `sum`,
-            `min`, `max`, etc.
+        op (func): Aggregation function. Receives a list of all non-null values and
+            should return the combined value. Common operators are `sum`, `min`, `max`,
+            etc.
 
-        default (int or str): default value to use in `op` for missing keys
-            (default: 0).
+    Kwargs:
+        default (int or str): default value to use in `op` for missing keys (default:
+            0).
 
     Returns:
         dict: The first record with an aggregated value for `key`
 
-    See also:
-        `meza.process.merge`
+    See Also:
+        - `meza.process.merge`
 
     Examples:
         >>> from . import stats
@@ -538,8 +554,8 @@ def aggregate(records, key, op, default=0):
         >>> records = [
         ...     {'a': 'item', 'amount': 200},
         ...     {'a': 'item', 'amount': 300},
-        ...     {'a': 'item', 'amount': 400}]
-        ...
+        ...     {'a': 'item', 'amount': 400},
+        ... ]
         >>> aggregate(records, 'amount', sum)['amount'] == 900
         True
         >>> agg = aggregate(records, 'amount', stats.mean)
@@ -554,21 +570,22 @@ def aggregate(records, key, op, default=0):
 
 
 def group(records, keyfunc, tupled=True, aggregator=list, **kwargs):
-    """Groups records by keyfunc
+    """Groups records by keyfunc.
 
     Args:
-        records (Iter[dict]): Rows of data whose keys are the field names.
-            E.g., output from any `meza.io` read function.
+        records (Iter[dict]): Rows of data whose keys are the field names. E.g., output
+            from any `meza.io` read function.
 
-        keyfunc (func): Either a fieldname or function which receives a record
-            and selects which value to sort/group by.
+        keyfunc (func): Either a fieldname or function which receives a record and
+            selects which value to sort/group by.
 
-        aggregator (func): A post processing function to call on each resulting
-            group (default: list).
-
+    Kwargs:
         tupled (bool): Return the key, group tuples (default: True)
 
-        kwargs (dict): Keyword args passed to the aggregator.
+        aggregator (func): A post processing function to call on each resulting group
+            (default: list).
+
+        kwargs (Any): Keyword args passed to the aggregator.
 
     Returns:
         Iter(tuple[key, group]): Generator of tuples
@@ -577,15 +594,14 @@ def group(records, keyfunc, tupled=True, aggregator=list, **kwargs):
         >>> records = [
         ...     {'item': 'a', 'amount': 200},
         ...     {'item': 'b', 'amount': 200},
-        ...     {'item': 'c', 'amount': 400}]
-        ...
+        ...     {'item': 'c', 'amount': 400},
+        ... ]
         >>> key, grp = next(group(records, 'amount'))
         >>> key
         200
         >>> len(grp)
         2
-        >>> next(group(records, 'amount', False))[0] == {
-        ...     'item': 'a', 'amount': 200}
+        >>> next(group(records, 'amount', False))[0] == {'item': 'a', 'amount': 200}
         True
     """
     keyfunc = keyfunc if callable(keyfunc) else itemgetter(keyfunc)
@@ -604,24 +620,24 @@ def prepend(records, row):
     """Adds a row to the beginning of a records iterator.
 
     Args:
-        records (Iter[dict]): Rows of data whose keys are the field names.
-            E.g., output from any `meza.io` read function.
+        records (Iter[dict]): Rows of data whose keys are the field names. E.g., output
+            from any `meza.io` read function.
 
         row (dict): A row of data.
 
     Returns:
         Iterator of rows.
 
-    See also:
-        `meza.process.peek`
+    See Also:
+        - `meza.process.peek`
 
     Examples:
         >>> records = [
         ...     {'length': 5, 'species': 'setosa', 'color': 'red'},
         ...     {'length': 5, 'species': 'setosa', 'color': 'blue'},
         ...     {'length': 6, 'species': 'versi', 'color': 'red'},
-        ...     {'length': 6, 'species': 'versi', 'color': 'blue'}]
-        ...
+        ...     {'length': 6, 'species': 'versi', 'color': 'blue'},
+        ... ]
         >>> row = records[0]
         >>> row == {'length': 5, 'species': 'setosa', 'color': 'red'}
         True
@@ -635,25 +651,25 @@ def peek(records, n=5):
     """Provides a list of the first n rows of a records generator.
 
     Args:
-        records (Iter[dict]): Rows of data whose keys are the field names.
-            E.g., output from any `meza.io` read function.
+        records (Iter[dict]): Rows of data whose keys are the field names. E.g., output
+            from any `meza.io` read function.
 
+    Kwargs:
         n (int): The number of rows to preview
 
     Returns:
-        tuple: The reconstituted records iterator and a list of its first n
-            rows.
+        tuple: The reconstituted records iterator and a list of its first n rows.
 
-    See also:
-        `meza.process.prepend`
+    See Also:
+        - `meza.process.prepend`
 
     Examples:
         >>> records = [
         ...     {'length': 5, 'species': 'setosa', 'color': 'red'},
         ...     {'length': 5, 'species': 'setosa', 'color': 'blue'},
         ...     {'length': 6, 'species': 'versi', 'color': 'red'},
-        ...     {'length': 6, 'species': 'versi', 'color': 'blue'}]
-        ...
+        ...     {'length': 6, 'species': 'versi', 'color': 'blue'},
+        ... ]
         >>> records, preview = peek(iter(records), 2)
         >>> len(preview)
         2
@@ -668,48 +684,52 @@ def peek(records, n=5):
 
 
 def pivot(records, data, column, op=sum, **kwargs):
-    """Create a spreadsheet-style pivot table.
+    """Creates a spreadsheet-style pivot table.
 
     Args:
-        records (Iter[dict]): Rows of data whose keys are the field names.
-            E.g., output from any `meza.io` read function.
+        records (Iter[dict]): Rows of data whose keys are the field names. E.g., output
+            from any `meza.io` read function.
 
         data (str): Field to aggregate
-        column (str): Field to group by and create columns for in the resulting
-            pivot table.
 
-        op (func): Aggregation function (default: sum)
-        kwargs (dict): keyword arguments
+        column (str): Field to group by and create columns for in the resulting pivot
+            table.
 
     Kwargs:
+        op (func): Aggregation function (default: sum)
+
         rows (Seq[str]): Fields to include as rows in the resulting pivot table
             (default: All fields not in `data` or `column`).
 
-        fill_value (scalar): Value to replace missing values with
-            (default: None)
-
-        dropna (bool): Do not include columns with missing values
-            (default: True)
+        fill_value (scalar): Value to replace missing values with (default: None)
+        dropna (bool): Do not include columns with missing values (default: True)
 
     Yields:
         dict: Record. A row of data whose keys are the field names.
 
-    See also:
-        `meza.process.aggregate`
-        `meza.process.normalize`
+    See Also:
+        - `meza.process.aggregate`
+        - `meza.process.normalize`
 
     Examples:
         >>> records = [
         ...     {'length': 5, 'width': 2, 'species': 'setosa', 'color': 'red'},
         ...     {'length': 5, 'width': 2, 'species': 'setosa', 'color': 'blue'},
         ...     {'length': 6, 'width': 2, 'species': 'versi', 'color': 'red'},
-        ...     {'length': 6, 'width': 2, 'species': 'versi', 'color': 'blue'}]
-        ...
+        ...     {'length': 6, 'width': 2, 'species': 'versi', 'color': 'blue'},
+        ... ]
         >>> next(pivot(records, 'length', 'species', rows=['width'])) == {
-        ...     'width': 2, 'setosa': 10, 'versi': 12}
+        ...     'width': 2,
+        ...     'setosa': 10,
+        ...     'versi': 12,
+        ... }
         True
         >>> next(pivot(records, 'length', 'species')) == {
-        ...     'width': 2, 'color': 'blue', 'setosa': 5, 'versi': 6}
+        ...     'width': 2,
+        ...     'color': 'blue',
+        ...     'setosa': 5,
+        ...     'versi': 6,
+        ... }
         True
     """
     records = iter(records)
@@ -749,9 +769,10 @@ def normalize(records, data="", column="", rows=None, invert=False):
     """Yields normalized records from a spreadsheet-style pivot table.
 
     Args:
-        records (Iter[dict]): Rows of data whose keys are the field names.
-            E.g., output from any `meza.io` read function.
+        records (Iter[dict]): Rows of data whose keys are the field names. E.g., output
+            from any `meza.io` read function.
 
+    Kwargs:
         data (str): Field name to create for values of the normalized fields.
         column (str): Field name to create for keys of the normalized fields.
         rows (Seq[str]): Fields to normalized.
@@ -760,18 +781,21 @@ def normalize(records, data="", column="", rows=None, invert=False):
     Yields:
         dict: Record. A row of data whose keys are the field names.
 
-    See also:
-        `meza.process.pivot`
+    See Also:
+        - `meza.process.pivot`
 
     Examples:
         >>> records = [
         ...     {'width': 2, 'color': 'blue', 'setosa': 5, 'versi': 6},
-        ...     {'width': 2, 'color': 'red', 'setosa': 5, 'versi': 6}]
-        ...
+        ...     {'width': 2, 'color': 'red', 'setosa': 5, 'versi': 6},
+        ... ]
         >>> rows = ['setosa', 'versi']
         >>> next(normalize(records, 'length', 'species', rows)) == {
-        ...     'color': 'blue', 'width': 2, 'length': 5,
-        ...     'species': 'setosa'}
+        ...     'color': 'blue',
+        ...     'width': 2,
+        ...     'length': 5,
+        ...     'species': 'setosa',
+        ... }
         True
     """
     for r in records:
@@ -786,46 +810,50 @@ def join(left, right):
     """Performs a SQL like merge.
 
     Args:
-        left (Iter[dict]): Rows of data whose keys are the field names.
-            E.g., output from any `meza.io` read function.
+        left (Iter[dict]): Rows of data whose keys are the field names. E.g., output
+            from any `meza.io` read function.
 
-        right (Iter[dict]): Rows of data whose keys are the field names.
-            E.g., output from any `meza.io` read function.
+        right (Iter[dict]): Rows of data whose keys are the field names. E.g., output
+            from any `meza.io` read function.
 
     Returns:
         Iterator of records.
 
-    See also:
-        `meza.process.merge`
+    See Also:
+        - `meza.process.merge`
 
     Examples:
         >>> left = [
         ...     {'length': 5, 'species': 'setosa'},
-        ...     {'length': 6, 'species': 'versi'}]
+        ...     {'length': 6, 'species': 'versi'},
+        ... ]
         >>> right = [{'color': 'red'}]
         >>> next(join(left, right)) == {
-        ...     'length': 5, 'species': 'setosa', 'color': u'red'}
+        ...     'length': 5,
+        ...     'species': 'setosa',
+        ...     'color': 'red',
+        ... }
         True
     """
     return map(merge, it.product(left, right))
 
 
 def tfilter(records, field, pred=None):
-    """ Yields records for which the predicate is True for a given field.
+    """Yields records for which the predicate is True for a given field.
 
     Args:
-        records (Iter[dict]): Rows of data whose keys are the field names.
-            E.g., output from any `meza.io` read function.
+        records (Iter[dict]): Rows of data whose keys are the field names. E.g., output
+            from any `meza.io` read function.
 
         field (str): The column to to apply the predicate to.
 
     Kwargs:
-        pred (func): Predicate. Receives the value of `field` and should return
-            `True`  if the record should be included (default: None, i.e.,
-            return the record if value is True).
+        pred (func): Predicate. Receives the value of `field` and should return `True`
+            if the record should be included (default: None, i.e., return the record if
+            value is True).
 
-    See also:
-        `meza.process.grep`
+    See Also:
+        - `meza.process.grep`
 
     Returns:
         Iter[dict]: The filtered records.
@@ -849,17 +877,18 @@ def tfilter(records, field, pred=None):
 
 
 def unique(records, fields=None, pred=None, bufsize=4096):
-    """ Yields unique records
+    """Yields unique records.
 
     Args:
-        records (Iter[dict]): Rows of data whose keys are the field names.
-            E.g., output from any `meza.io` read function.
+        records (Iter[dict]): Rows of data whose keys are the field names. E.g., output
+            from any `meza.io` read function.
 
-        fields (Seq[str]): The columns to use for testing uniqueness
-            (default: None, i.e., all columns). Overridden by `pred`.
+    Kwargs:
+        fields (Seq[str]): The columns to use for testing uniqueness (default: None,
+            i.e., all columns). Overridden by `pred`.
 
-        pred (func): Predicate. Receives a record and should return a value for
-            testing uniqueness. Overrides `fields`.
+        pred (func): Predicate. Receives a record and should return a value for testing
+            uniqueness. Overrides `fields`.
 
         bufsize (Int): Max size in bytes of the lookup table.
 
@@ -899,24 +928,24 @@ def unique(records, fields=None, pred=None, bufsize=4096):
 
 
 def cut(records, fields=None, exclude=False, prune=False):
-    """Edit records to only return specified columns. Like unix `cut`, but for
-    tabular data.
+    """Edits records to only return specified columns.
+
+    Like unix `cut`, but for tabular data.
 
     Args:
-        records (Iter[dict]): Rows of data whose keys are the field names.
-            E.g., output from any `meza.io` read function.
+        records (Iter[dict]): Rows of data whose keys are the field names. E.g., output
+            from any `meza.io` read function.
 
-        fields (Iter[str]): Column names to include. (default: None, i.e.,
-            all columns.').
+    Kwargs:
+        fields (Iter[str]): Column names to include. (default: None, i.e., all
+            columns.').
 
-        exclude (bool): Exclude column names instead of including them
-            (default: False).
-
+        exclude (bool): Exclude column names instead of including them (default: False).
         prune (bool): Remove empty rows from result (default: False).
 
 
-    See also:
-        `meza.fntools.dfilter`
+    See Also:
+        - `meza.fntools.dfilter`
 
     Yields:
         dict: Record. A row of data whose keys are the field names.
@@ -935,7 +964,7 @@ def cut(records, fields=None, exclude=False, prune=False):
 
 
 def get_suffix(cpos, pos, k=None, count=None, chunksize=None):
-    """Determines the suffix based on a subchunk's position"""
+    """Determines the suffix based on a subchunk's position."""
     subchunks = count and count < (chunksize or float("inf"))
 
     if subchunks and k is None:
@@ -955,8 +984,9 @@ def get_suffix(cpos, pos, k=None, count=None, chunksize=None):
 
 
 def split(records, key=None, count=None, chunksize=None):
-    """Split records into bite sized pieces. Like unix `split`, but for
-    tabular data.
+    """Splits records into bite sized pieces.
+
+    Like unix `split`, but for tabular data.
     """
     chunksize = chunksize or count
 
@@ -975,24 +1005,21 @@ def grep(records, rules, fields=None, any_match=False, inverse=False):
     """Yields rows which match all the given rules.
 
     Args:
-        records (Iter[dict]): Rows of data whose keys are the field names.
-            E.g., output from any `meza.io` read function.
+        records (Iter[dict]): Rows of data whose keys are the field names. E.g., output
+            from any `meza.io` read function.
 
-        rules (Iter[dict]): Each rule dict must contain a `pattern`
-            key whose value can be either a string, function, or regular
-            expression. A `fields` key is optional and corresponds to the
-            columns you wish to pattern match. Default is to search all columns.
+        rules (Iter[dict]): Each rule dict must contain a `pattern` key whose value can
+            be either a string, function, or regular expression. A `fields` key is
+            optional and corresponds to the columns you wish to pattern match. Default
+            is to search all columns.
 
+    Kwargs:
         fields (Iter[str]): Default fields if one isn't found in a rule.
+        any_match (bool): Return records which match any of the rules (default: False)
+        inverse (bool): Only return records which don't match the rules (default: False)
 
-        any_match (bool): Return records which match any of the rules
-            (default: False)
-
-        inverse (bool): Only return records which don't match the rules
-            (default: False)
-
-    See also:
-        `meza.process.tfilter`
+    See Also:
+        - `meza.process.tfilter`
 
     Returns:
         Iter[dict]: The filtered records.
@@ -1016,6 +1043,7 @@ def grep(records, rules, fields=None, any_match=False, inverse=False):
 
     def predicate(record):
         def_fields = fields or record.keys()
+        passed = not any_match
 
         for rule in rules:
             for field in rule.get("fields", def_fields):
@@ -1036,21 +1064,22 @@ def grep(records, rules, fields=None, any_match=False, inverse=False):
 
 
 def hash(records, fields=None, algo="md5"):
-    """Yields rows whose value of the given field(s) are hashed
+    """Yields rows whose value of the given field(s) are hashed.
 
     Args:
-        records (Iter[dict]): Rows of data whose keys are the field names.
-            E.g., output from any `meza.io` read function.
+        records (Iter[dict]): Rows of data whose keys are the field names. E.g., output
+            from any `meza.io` read function.
 
-        fields (Seq[str]): The columns to use for testing uniqueness
-            (default: None, i.e., all columns). Overridden by `pred`.
+    Kwargs:
+        fields (Seq[str]): The columns to use for testing uniqueness (default: None,
+            i.e., all columns). Overridden by `pred`.
 
-        algo (str): The hashlib hashing algorithm to use (default: sha1).
-            supported algorithms: md5, ripemd128, ripemd160, ripemd256,
-                ripemd320, sha1, sha256, sha512, sha384, whirlpool
+        algo (str): The hashlib hashing algorithm to use (default: sha1). Supported
+            algorithms: md5, ripemd128, ripemd160, ripemd256, ripemd320, sha1, sha256,
+            sha512, sha384, whirlpool.
 
-    See also:
-        `meza.io.hash_file`
+    See Also:
+        - `meza.io.hash_file`
 
     Yields:
         dict: Record. A row of data whose keys are the field names.
@@ -1058,7 +1087,9 @@ def hash(records, fields=None, algo="md5"):
     Examples:
         >>> records = [{'a': 'item', 'amount': 200}]
         >>> next(hash(records, ['a'])) == {
-        ...     'a': '447b7147e84be512208dcc0995d67ebc', 'amount': 200}
+        ...     'a': '447b7147e84be512208dcc0995d67ebc',
+        ...     'amount': 200,
+        ... }
         True
     """
     hasher = getattr(hashlib, algo)

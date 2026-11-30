@@ -5,7 +5,7 @@ help:
 	@echo "check-stage - check staged changes for lint errors"
 	@echo "pipme - install requirements.txt"
 	@echo "require - create requirements.txt"
-	@echo "lint - check style with flake8"
+	@echo "lint - check style with ruff"
 	@echo "test - run nose and script tests"
 	@echo "release - package and upload a release"
 	@echo "sdist - create a source distribution package"
@@ -27,7 +27,7 @@ require:
 	pip freeze -l | grep -vxFf dev-requirements.txt > requirements.txt
 
 lint:
-	flake8 meza tests
+	ruff check meza tests
 
 test:
 	nosetests -xv

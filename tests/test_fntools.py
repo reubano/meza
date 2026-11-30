@@ -1,10 +1,6 @@
 # vim: sw=4:ts=4:expandtab
-"""
-tests.test_fntools
-~~~~~~~~~~~~~~~~~~
+"""Provides main unit tests."""
 
-Provides main unit tests.
-"""
 import itertools as it
 import requests
 import responses
@@ -18,7 +14,7 @@ from meza import fntools as ft, io, stats
 
 
 def setup_module():
-    """site initialization"""
+    """Site initialization."""
     global initialized
     initialized = True
     print("Site Module Setup\n")
@@ -46,7 +42,7 @@ class TestIterStringIO:
         assert not ft.is_numeric("")
 
     def test_is_numeric_currency_zero_value(self):
-        """Regression test for https://github.com/reubano/meza/issues/36"""
+        """Regression test for https://github.com/reubano/meza/issues/36."""
         for sym in ft.CURRENCIES:
             assert ft.is_numeric(f"0{sym}")
             assert ft.is_numeric(f"{sym}0")
@@ -187,6 +183,11 @@ class TestIterStringIO:
         pred = itemgetter("b")
         assert 6 == ft.combine(x, y, "b", pred=pred, op=sum)
         assert 5 == ft.combine(x, y, "c", pred=pred, op=sum)
+
+    def test_combine_without_op(self) -> None:
+        """Test that combining matching values without `op` raises a clear error."""
+        with pytest.raises(ValueError, match="`op` is required"):
+            ft.combine({"a": 1}, {"a": 2}, "a", pred="a")
 
     def test_op_everseen(self):
         content = [4, 6, 3, 8, 2, 1]

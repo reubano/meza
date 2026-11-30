@@ -1,9 +1,10 @@
-chardet>=3.0.4
+chardet>=3.0.4,<6.0.0
 python-slugify>=8.0.0
 python-dateutil>=2.7.2
 requests>=2.18.4
-xlrd>=1.1.0
-dbfread==2.0.4
+python-calamine>=0.4.0; platform_python_implementation != "PyPy" or python_version >= "3.11"
+python-calamine>=0.4.0,<0.5.5; platform_python_implementation == "PyPy" and python_version < "3.11"
+dbfread>=2.0.4
 ijson>=2.3
 beautifulsoup4>=4.6.0
 PyYAML>=4.2b1

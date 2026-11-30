@@ -18,16 +18,20 @@ Examples:
         >>> next(csv_records)['Some Value'] == '100'
         True
 """
+
+from __future__ import annotations
+
 import itertools as it
 import sys
 import hashlib
 import sqlite3
 import json
 import os
+import warnings
 
-from os import path as p
-from datetime import time
-from mmap import mmap
+from os import PathLike, path as p
+from datetime import date, datetime, time, timedelta
+from mmap import mmap, ACCESS_READ
 from collections import deque
 from subprocess import check_output, check_call, Popen, PIPE, CalledProcessError
 from http import client
@@ -36,24 +40,17 @@ from functools import partial
 from codecs import iterdecode, iterencode, StreamReader
 from itertools import zip_longest
 from math import inf
+from typing import IO, Any, Union, cast
+from collections.abc import Callable, Iterable, Iterator
 
 import yaml
-import xlrd
 import pygogo as gogo
 
 from bs4 import BeautifulSoup, FeatureNotFound
 from ijson import items
 from chardet.universaldetector import UniversalDetector
-from xlrd import (
-    XL_CELL_DATE,
-    XL_CELL_EMPTY,
-    XL_CELL_NUMBER,
-    XL_CELL_BOOLEAN,
-    XL_CELL_ERROR,
-)
-
-from xlrd.xldate import xldate_as_datetime as xl2dt
-from io import StringIO, TextIOBase, BytesIO
+from python_calamine import CalamineSheet, CalamineWorkbook
+from io import StringIO, TextIOBase, BytesIO, UnsupportedOperation
 
 from . import fntools as ft, process as pr, unicsv as csv, dbf, ENCODING, BOM, DATA_DIR
 
@@ -65,6 +62,24 @@ encode = lambda iterable: (s.encode(ENCODING) for s in iterable)
 chain = lambda iterable: it.chain.from_iterable(iterable or [])
 
 NEWLINES = {b"\n", b"\r", b"\r\n", "\n", "\r", "\r\n"}
+
+# A `python-calamine` cell value
+CellValue = Union[bool, int, float, str, date, datetime, time, timedelta]
+
+# An xls/xlsx file path, file, or file like object
+XlsSource = Union[str, "PathLike[str]", IO[bytes], IO[str]]
+
+# Excel's `[h]:mm:ss` duration format, i.e., hours don't roll over into days
+DURATION_FORMAT: str = "{sign}{total_hours:02d}:{minutes:02d}:{seconds:02d}"
+
+# `read_xls` kwargs that are ignored, and what to do instead
+IGNORED_XLS_KWARGS: dict[str, str] = {
+    "encoding": (
+        "The file's own encoding is always used. If an old xls file decodes "
+        "incorrectly, re-save it as xlsx."
+    ),
+    "on_demand": "Sheets are always loaded on demand.",
+}
 
 
 def groupby_line(iterable):
@@ -999,66 +1014,143 @@ def read_fixed_fmt(filepath, widths=None, mode="r", **kwargs):
     return read_any(filepath, reader, mode, **kwargs)
 
 
-def sanitize_sheet(sheet, mode, first_col=0, **kwargs):
-    """Formats content from xls/xslx files as strings according to its cell
-    type.
+def _format_cell(
+    value: CellValue,
+    date_format: str = "%Y-%m-%d",
+    dt_format: str = "%Y-%m-%d %H:%M:%S",
+    time_format: str = "%H:%M:%S",
+    duration_format: str = DURATION_FORMAT,
+    **_: Any,
+) -> str:
+    """Formats a `python-calamine` cell value as a string.
+
+    Numbers always include a decimal (e.g., '164.0'), `dt_format` only applies to
+    datetimes with a time part, and `duration_format` takes the fields `sign`,
+    `total_hours`, `days`, `hours`, `minutes`, and `seconds`.
+
+    Examples:
+        >>> _format_cell(date(1982, 5, 4), date_format='%m/%d/%Y')
+        '05/04/1982'
+    """
+    if isinstance(value, bool):
+        formatted = str(value)
+    elif isinstance(value, (int, float)):
+        # Excel stores all numbers as floats
+        formatted = str(float(value))
+    elif isinstance(value, datetime) and value.time() != time():
+        formatted = value.strftime(dt_format)
+    elif isinstance(value, date):
+        # `datetime` is a subclass of `date`, so midnight datetimes land here
+        formatted = value.strftime(date_format)
+    elif isinstance(value, time):
+        formatted = value.strftime(time_format)
+    elif isinstance(value, timedelta):
+        total_hours, seconds = divmod(int(abs(value).total_seconds()), 3600)
+        minutes, seconds = divmod(seconds, 60)
+        days, hours = divmod(total_hours, 24)
+
+        formatted = duration_format.format(
+            sign="-" if value < timedelta(0) else "",
+            total_hours=total_hours,
+            days=days,
+            hours=hours,
+            minutes=minutes,
+            seconds=seconds,
+        )
+    else:
+        formatted = value
+
+    return formatted
+
+
+def get_sheet(filepath: XlsSource, sheet: int = 0) -> CalamineSheet:
+    """Opens an xls/xlsx sheet.
 
     Args:
-        sheet (obj): `xlrd` sheet object.
-        mode (str): `xlrd` workbook datemode property.
-        kwargs (dict): Keyword arguments
-        first_col (int): The first column (default: 0).
+        filepath: The xls/xlsx file path, file, or file like object.
 
     Kwargs:
-        date_format (str): `strftime()` date format.
-        dt_format (str): `strftime()` datetime format.
-        time_format (str): `strftime()` time format.
+        sheet: Zero indexed sheet to open.
+
+    Returns:
+        The sheet, e.g., for `sanitize_sheet`.
+
+    Examples:
+        >>> filepath = p.join(DATA_DIR, 'test.xlsx')
+        >>> get_sheet(filepath, 1).name
+        'sheet1'
+    """
+    if isinstance(filepath, (str, PathLike)):
+        book = CalamineWorkbook.from_path(filepath)
+    else:
+        try:
+            fileno = filepath.fileno()
+        except (AttributeError, UnsupportedOperation):
+            # an in-memory file like object, e.g., BytesIO
+            book = CalamineWorkbook.from_filelike(cast(IO[bytes], filepath))
+        else:
+            # works for files opened in text or binary mode
+            with mmap(fileno, 0, access=ACCESS_READ) as contents:
+                book = CalamineWorkbook.from_filelike(BytesIO(contents.read()))
+
+    return book.get_sheet_by_index(sheet)
+
+
+def sanitize_sheet(
+    sheet: CalamineSheet, mode: Any = None, first_col: int = 0, **kwargs: Any
+) -> Iterator[tuple[int, str]]:
+    """Formats content from xls/xslx files as strings according to its cell type.
+
+    Args:
+        sheet: The sheet, e.g., from `get_sheet`.
+
+    Kwargs:
+        mode: Deprecated and ignored. Uses the workbook's own 1900/1904 date system.
+            Add/subtract 1462 days to convert from a 1900/1904 workbook's date.
+
+        first_col: The first column to read (zero based).
+        date_format (str): `strftime()` format for dates.
+        dt_format (str): `strftime()` format for datetimes that have a time part.
+        time_format (str): `strftime()` format for times.
+        duration_format (str): `str.format()` format for durations.
+        pad_rows (bool): Keep trailing empty cells (default: False).
+        kwargs (Any): Keyword arguments
 
     Yields:
-        Tuple[int, str]: A tuple of (row_number, value).
+        A (row number, formatted value) pair for each cell.
 
     Examples:
         >>> filepath = p.join(DATA_DIR, 'test.xls')
-        >>> book = xlrd.open_workbook(filepath)
-        >>> sheet = book.sheet_by_index(0)
-        >>> sheet.row_values(1) == [
-        ...     30075.0, 'Iñtërnâtiônàližætiøn', 234.0, 'Ādam', ' ']
-        True
-        >>> sanitized = sanitize_sheet(sheet, book.datemode)
-        >>> [v for i, v in sanitized if i == 1] == [
-        ...     '1982-05-04', 'Iñtërnâtiônàližætiøn', '234.0', 'Ādam', ' ']
-        True
+        >>> sanitized = sanitize_sheet(get_sheet(filepath))
+        >>> [v for i, v in sanitized if i == 1]
+        ['1982-05-04', 'Iñtërnâtiônàližætiøn', '234.0', 'Ādam', ' ']
     """
-    date_format = kwargs.get("date_format", "%Y-%m-%d")
-    dt_format = kwargs.get("dt_format", "%Y-%m-%d %H:%M:%S")
-    time_format = kwargs.get("time_format", "%H:%M:%S")
+    pad_rows = kwargs.pop("pad_rows", False)
 
-    def time_func(value):
-        """Converts an excel time into python time"""
-        args = xlrd.xldate_as_tuple(value, mode)[3:]
-        return time(*args).strftime(time_format)
+    if mode is not None:
+        msg = "`mode` is ignored and will be removed in a future release. Uses the "
+        msg += "workbook's own 1900/1904 date system. Add/subtract 1462 days to convert"
+        msg += "from a 1900/1904 workbook's date."
+        warnings.warn(msg, DeprecationWarning, stacklevel=2)
 
-    switch = {
-        XL_CELL_DATE: lambda v: xl2dt(v, mode).strftime(date_format),
-        "datetime": lambda v: xl2dt(v, mode).strftime(dt_format),
-        "time": time_func,
-        XL_CELL_EMPTY: lambda v: "",
-        XL_CELL_NUMBER: str,
-        XL_CELL_BOOLEAN: lambda v: str(bool(v)),
-        XL_CELL_ERROR: lambda v: xlrd.error_text_from_code[v],
-    }
+    warn_durations = "time_format" in kwargs and "duration_format" not in kwargs
 
-    for i in range(sheet.nrows):
-        types = sheet.row_types(i)[first_col:]
-        values = sheet.row_values(i)[first_col:]
+    # `skip_empty_area=False` keeps row and column indices absolute, i.e., relative to
+    # cell A1 instead of the first non empty cell
+    for i, row in enumerate(sheet.to_python(skip_empty_area=False)):
+        values = list(row)
 
-        for _type, value in zip(types, values):
-            if _type == XL_CELL_DATE and value < 1:
-                _type = "time"
-            elif _type == XL_CELL_DATE and not value.is_integer:
-                _type = "datetime"
+        while values and not pad_rows and values[-1] == "":
+            values.pop()
 
-            yield (i, switch.get(_type, lambda v: v)(value))
+        for value in values[first_col:]:
+            if warn_durations and isinstance(value, timedelta):
+                msg = "`time_format` no longer applies to durations. Use "
+                msg += "`duration_format` instead."
+                warnings.warn(msg, UserWarning, stacklevel=2)
+                warn_durations = False
+
+            yield (i, _format_cell(value, **kwargs))
 
 
 # pylint: disable=unused-argument
@@ -1069,44 +1161,89 @@ def get_header(names, dedupe=False, sanitize=False, **kwargs):
     return list(ft.dedupe(uscored) if dedupe else uscored)
 
 
-def read_xls(filepath, **kwargs):
+def _format_header_cell(value: CellValue, **kwargs: Any) -> str:
+    """Formats a header cell like `_format_cell`, but drops decimals from whole numbers.
+
+    E.g., '2019' instead of '2019.0'.
+    """
+    if isinstance(value, bool) or not isinstance(value, (int, float)):
+        formatted = _format_cell(value, **kwargs)
+    elif float(value).is_integer():
+        formatted = str(int(value))
+    else:
+        formatted = _format_cell(value, **kwargs)
+
+    return formatted
+
+
+def _gen_xls_records(
+    sanitized: Iterable[tuple[int, str]],
+    header: list[str],
+    first_row: int = 0,
+    has_header: bool = True,
+) -> Iterator[dict[str, str]]:
+    """Groups formatted xls/xlsx cells into records.
+
+    Skips rows above `first_row`, the header row, and empty rows.
+    """
+    for key, group in it.groupby(sanitized, lambda v: v[0]):
+        if key < first_row or (has_header and key == first_row):
+            continue
+
+        values = [g[1] for g in group]
+
+        if any(v and v.strip() for v in values):
+            yield dict(zip(header, values))
+
+
+def read_xls(filepath: XlsSource, **kwargs: Any) -> Iterator[dict[str, str]]:
     """Reads an xls/xlsx file.
 
     Args:
-        filepath (str): The xls/xlsx file path, file, or SpooledTemporaryFile.
-        kwargs (dict): Keyword arguments that are passed to the xls reader.
+        filepath: The xls/xlsx file path, file, or file like object.
 
     Kwargs:
         sheet (int): Zero indexed sheet to open (default: 0)
         has_header (bool): Has header row (default: True).
-        first_row (int): First row (zero based, default: 0).
-        last_row (int): Last row, use a negative value to count from the end
-            (zero based, default: 0).
+
+        first_row (int): The header row, or the first row of data without a header (zero
+            based, default: 0). Skups rows above it.
+
+        last_row (int): Number of records to read. Use a negative value to skip records
+            from the end (default: all records).
+
         first_col (int): First column (zero based, default: 0).
-        date_format (str): Date format passed to `strftime()` (default:
-            '%Y-%m-%d', i.e, 'YYYY-MM-DD').
 
-        encoding (str): File encoding. By default, the encoding is derived from
-            the file's `CODEPAGE` number, e.g., 1252 translates to `cp1252`.
+        date_format (str): Date format passed to `strftime()` (default: '%Y-%m-%d', i.e,
+            'YYYY-MM-DD').
 
-        sanitize (bool): Underscorify and lowercase field names
-            (default: False).
+        dt_format (str): Datetime format passed to `strftime()` (default: '%Y-%m-%d
+            %H:%M:%S').
 
+        time_format (str): Time format passed to `strftime()` (default: '%H:%M:%S').
+
+        duration_format (str): Duration format passed to `str.format()` with the fields
+            `sign`, `total_hours`, `days`, `hours`, `minutes`, and `seconds` (default:
+            `DURATION_FORMAT`, i.e., total hours, e.g., '36:00:00').
+
+        encoding (str): Deprecated and ignored. Encoding is derived from the file, e.g.,
+            an xls file's `CODEPAGE` number. If an xls file decodes incorrectly, re-save
+            it as xlsx.
+
+        sanitize (bool): Underscorify and lowercase field names (default: False).
         dedupe (bool): Deduplicate field names (default: False).
+        on_demand (bool): Deprecated and ignored. Sheets are always loaded on demand.
 
-        on_demand (bool): open_workbook() loads global data and returns without
-            releasing resources. At this stage, the only information available
-            about sheets is Book.nsheets and Book.sheet_names() (default:
-            False).
+        pad_rows (bool): Add empty cells so that all rows have the same number of
+            columns as the sheet (default: False).
 
-        pad_rows (bool): Add empty cells so that all rows have the number of
-            columns `Sheet.ncols` (default: False).
+        kwargs (Any): Keyword arguments that are passed to the xls reader.
 
     Yields:
-        dict: A row of data whose keys are the field names.
+        A record for each row, keyed by the field names.
 
     Raises:
-        NotFound: If unable to find the resource.
+        OSError: If unable to open the file.
 
     Examples:
         >>> filepath = p.join(DATA_DIR, 'test.xls')
@@ -1115,46 +1252,69 @@ def read_xls(filepath, **kwargs):
         ...     'some_value': '234.0',
         ...     'some_date': '1982-05-04',
         ...     'sparse_data': 'Iñtërnâtiônàližætiøn',
-        ...     'unicode_test': 'Ādam'}
+        ...     'unicode_test': 'Ādam',
+        ... }
         True
+
+    Notes:
+        Error cells, e.g., `#DIV/0!`, display as empty strings.
     """
     has_header = kwargs.get("has_header", True)
     first_row = kwargs.get("first_row", 0)
+    last_row = kwargs.pop("last_row", None)
 
-    xlrd_kwargs = {
-        "on_demand": kwargs.get("on_demand"),
-        "ragged_rows": not kwargs.get("pad_rows"),
-        "encoding_override": kwargs.get("encoding", True),
-    }
+    for kwarg in IGNORED_XLS_KWARGS.keys() & kwargs.keys():
+        msg = f"`{kwarg}` is ignored and will be removed in a future release. "
+        warnings.warn(msg + IGNORED_XLS_KWARGS[kwarg], DeprecationWarning, stacklevel=2)
 
-    try:
-        contents = mmap(filepath.fileno(), 0)
-        book = xlrd.open_workbook(file_contents=contents, **xlrd_kwargs)
-    except AttributeError:
-        book = xlrd.open_workbook(filepath, **xlrd_kwargs)
-
-    sheet = book.sheet_by_index(kwargs.pop("sheet", 0))
+    sheet = get_sheet(filepath, kwargs.pop("sheet", 0))
 
     # Get header row and remove empty columns
-    names = sheet.row_values(first_row)[kwargs.get("first_col", 0) :]
+    rows = sheet.to_python(skip_empty_area=False, nrows=first_row + 1)
+    names = list(rows[first_row])
+
+    while names and not kwargs.get("pad_rows") and names[-1] == "":
+        names.pop()
+
+    names = names[kwargs.get("first_col", 0) :]
 
     if has_header:
+        names = map(partial(_format_header_cell, **kwargs), names)
         header = get_header(names, kwargs.pop("dedupe", False), **kwargs)
     else:
         header = ["column_%i" % (n + 1) for n in range(len(names))]
 
     # Convert to strings
-    sanitized = sanitize_sheet(sheet, book.datemode, **kwargs)
+    sanitized = sanitize_sheet(sheet, **kwargs)
 
-    for key, group in it.groupby(sanitized, lambda v: v[0]):
-        if has_header and key == first_row:
-            continue
+    # Group cells into records
+    records = _gen_xls_records(sanitized, header, first_row, has_header)
 
-        values = [g[1] for g in group]
+    if last_row and last_row > 0:
+        records = it.islice(records, last_row)
+    elif last_row:
+        # buffer the last `abs(last_row)` records so they can be dropped
+        q = deque()
 
-        # Remove empty rows
-        if any(v and v.strip() for v in values):
-            yield dict(zip(header, values))
+        for record in records:
+            q.append(record)
+
+            if len(q) > abs(last_row):
+                yield q.popleft()
+
+        records = []
+
+    yield from records
+
+
+class _Utf8Reader:
+    """Reads utf-8 encoded bytes out of a text file (ijson only parses bytes)."""
+
+    def __init__(self, f: IO[str]) -> None:
+        self.f = f
+
+    def read(self, size: int = -1) -> bytes:
+        return self.f.read(size).encode("utf-8")
 
 
 def read_json(filepath, mode="r", path="item", newline=False):

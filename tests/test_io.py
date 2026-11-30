@@ -1,17 +1,22 @@
 # vim: sw=4:ts=4:expandtab
-"""
-tests.test_io
-~~~~~~~~~~~~~
+"""Provides main unit tests."""
+
+from __future__ import annotations
 
 Provides main unit tests.
 """
 import itertools as it
+import shutil
+import warnings
 
 from os import path as p
 from json import loads
 from tempfile import TemporaryFile
 from io import StringIO, BytesIO
 from decimal import Decimal
+from datetime import date, datetime, time, timedelta
+from pathlib import Path
+from typing import Any, cast
 from urllib.request import urlopen
 from contextlib import closing
 
@@ -20,7 +25,10 @@ import responses
 import pygogo as gogo
 import pytest
 
-from meza import io, convert as cv, DATA_DIR
+from dbfread import DBFNotFound
+from python_calamine import CalamineSheet
+
+from meza import io, convert as cv, dbf, DATA_DIR
 
 __INITIALIZED__ = False
 
@@ -257,6 +265,237 @@ class TestInput:
 
         records = io.read_xls(filepath, sanitize=True, sheet=3, **kwargs)
         assert self.sheet1 == next(records)
+
+    @pytest.mark.parametrize("filename", ["test.xls", "test.xlsx"])
+    def test_xls_cell_types(self, filename: str) -> None:
+        """Test that xls and xlsx cells are formatted the same way."""
+        filepath = p.join(io.DATA_DIR, filename)
+        records = list(io.read_xls(filepath, sheet=1))
+        assert self.sheet1 == records[0]
+
+        # datetimes keep their time part (midnight datetimes are dates)
+        assert records[1]["datetime"] == "1943-12-31 14:57:13"
+        records = io.read_xls(filepath, sheet=1, dt_format="%Y%m%dT%H%M")
+        assert next(records)["datetime"] == "1915-12-31"
+        assert next(records)["datetime"] == "19431231T1457"
+        records = list(io.read_xls(filepath, sheet=1))
+
+        # whole numbers are floats even when stored as ints (as in xls files)
+        assert records[2]["integer"] == "40.0"
+        assert records[2]["float"] == "1.0"
+
+        # trailing empty cells are dropped unless `pad_rows` is set
+        assert "empty_column" not in records[0]
+        records = io.read_xls(filepath, sheet=1, pad_rows=True)
+        assert {**self.sheet1, "empty_column": ""} == next(records)
+
+    @pytest.mark.parametrize(
+        "value,expected",
+        [
+            (True, "True"),
+            (164, "164.0"),
+            (0.44, "0.44"),
+            (datetime(1943, 12, 31, 14, 57, 13), "1943-12-31 14:57:13"),
+            (datetime(1943, 12, 31), "1943-12-31"),
+            (date(1943, 12, 31), "1943-12-31"),
+            (time(4, 14), "04:14:00"),
+            (timedelta(hours=4, minutes=14), "04:14:00"),
+            (timedelta(days=1, hours=12), "36:00:00"),
+            (timedelta(hours=100, seconds=5.9), "100:00:05"),
+            (timedelta(0), "00:00:00"),
+            (timedelta(minutes=-90), "-01:30:00"),
+            ("text", "text"),
+        ],
+    )
+    def test_format_cell(self, value: io.CellValue, expected: str) -> None:
+        """Test formatting xls/xlsx cell values as strings."""
+        assert expected == io._format_cell(value)
+
+    @pytest.mark.parametrize(
+        "duration_format,expected",
+        [
+            ("{days}d {hours}h {minutes}m", "1d 12h 30m"),
+            ("{sign}{total_hours}:{minutes:02d}", "36:30"),
+        ],
+    )
+    def test_format_cell_duration_format(
+        self, duration_format: str, expected: str
+    ) -> None:
+        """Test formatting durations with a custom format."""
+        value = timedelta(days=1, hours=12, minutes=30)
+        assert expected == io._format_cell(value, duration_format=duration_format)
+
+    @pytest.mark.parametrize("opener", ["path", "rb", "BytesIO"])
+    def test_get_sheet(self, opener: str) -> None:
+        """Test opening a sheet of an xls/xlsx file."""
+        filepath = p.join(io.DATA_DIR, "test.xlsx")
+
+        if opener == "path":
+            sheet = io.get_sheet(filepath, 1)
+        else:
+            with open(filepath, "rb") as f:
+                fobj = f if opener == "rb" else BytesIO(f.read())
+                sheet = io.get_sheet(fobj, 1)
+
+        assert sheet.name == "sheet1"
+        values = [v for i, v in io.sanitize_sheet(sheet) if i == 1]
+        assert values[:3] == ["Chicago Tribune", "1915-12-31", "164.0"]
+
+    @pytest.mark.parametrize(
+        "kwargs,warns",
+        [
+            ({"time_format": "%H.%M"}, True),
+            ({"time_format": "%H.%M", "duration_format": "{total_hours}h"}, False),
+            ({}, False),
+        ],
+    )
+    def test_xls_duration_time_format_warning(
+        self, kwargs: dict[str, Any], warns: bool
+    ) -> None:
+        """Test warning when `time_format` may be expected to format durations."""
+
+        class Sheet:
+            def to_python(self, **kwargs: Any) -> list[list[Any]]:
+                return [["duration"], [timedelta(hours=1)], [timedelta(hours=2)]]
+
+        with warnings.catch_warnings(record=True) as caught:
+            warnings.simplefilter("always")
+            sheet = cast(CalamineSheet, Sheet())
+            values = [v for i, v in io.sanitize_sheet(sheet, **kwargs)]
+
+        msgs = [w for w in caught if "duration_format" in str(w.message)]
+        assert len(msgs) == (1 if warns else 0)
+        assert len(values) == 3
+
+    @pytest.mark.parametrize("filename", ["test.xls", "test.xlsx"])
+    def test_xls_formats(self, filename: str) -> None:
+        """Test custom date, datetime, and time formats."""
+        filepath = p.join(io.DATA_DIR, filename)
+        kwargs = {"date_format": "%d/%m/%Y", "dt_format": "%Y%m%dT%H%M"}
+        records = io.read_xls(filepath, sheet=1, time_format="%H.%M", **kwargs)
+        next(records)
+        record = next(records)
+        assert record["date"] == "31/12/1943"
+        assert record["datetime"] == "19431231T1457"
+        assert record["time"] == "14.57"
+
+    def test_xls_no_header(self) -> None:
+        """Test reading xls files without a header row."""
+        filepath = p.join(io.DATA_DIR, "test.xls")
+        records = io.read_xls(filepath, has_header=False)
+        assert next(records)["column_1"] == "Some Date"
+        assert next(records) == {
+            "column_1": "1982-05-04",
+            "column_2": "Iñtërnâtiônàližætiøn",
+            "column_3": "234.0",
+            "column_4": "Ādam",
+            "column_5": " ",
+        }
+
+    @pytest.mark.parametrize(
+        "kwargs,expected",
+        [
+            ({"first_row": 1}, ["US", "UK", "FR"]),
+            ({"first_row": 1, "last_row": 2}, ["US", "UK"]),
+            ({"first_row": 1, "last_row": -1}, ["US", "UK"]),
+            ({"first_row": 2, "has_header": False}, ["US", "UK", "FR"]),
+        ],
+    )
+    def test_xls_rows(self, kwargs: dict[str, Any], expected: list[str]) -> None:
+        """Test skipping rows above `first_row` and stopping at `last_row`."""
+        filepath = p.join(io.DATA_DIR, "headers.xlsx")
+        records = io.read_xls(filepath, sheet=0, **kwargs)
+        key = "column_1" if "has_header" in kwargs else "country"
+        assert expected == [r[key] for r in records]
+
+    def test_xls_non_text_headers(self) -> None:
+        """Test reading headers that are numbers or dates."""
+        filepath = p.join(io.DATA_DIR, "headers.xlsx")
+        expected = {"country": "US", "2019": "1.0", "2.5": "2.0", "2020-01-31": "3.0"}
+        assert expected == next(io.read_xls(filepath, sheet=1))
+
+        # e.g., when `first_row` points to a row of data
+        filepath = p.join(io.DATA_DIR, "test.xls")
+        records = io.read_xls(filepath, first_row=1, first_col=1)
+        assert {"Iñtërnâtiônàližætiøn": "", "234": "100.0", "Ādam": ""} == next(records)
+
+    @pytest.mark.parametrize(
+        "kwargs,expected",
+        [
+            ({}, {"Name": "c", "name": "b", "value": "1.0"}),
+            (
+                {"dedupe": True},
+                {"Name": "a", "name": "b", "Name_2": "c", "value": "1.0"},
+            ),
+            (
+                {"dedupe": True, "sanitize": True},
+                {"name": "a", "name_2": "b", "name_3": "c", "value": "1.0"},
+            ),
+        ],
+    )
+    def test_xls_dedupe(
+        self, kwargs: dict[str, bool], expected: dict[str, str]
+    ) -> None:
+        """Test deduplicating header names."""
+        filepath = p.join(io.DATA_DIR, "headers.xlsx")
+        assert expected == next(io.read_xls(filepath, sheet=2, **kwargs))
+
+    @pytest.mark.parametrize("filename", ["date1900.xlsx", "date1904.xlsx"])
+    def test_xls_date_systems(self, filename: str) -> None:
+        """Test reading workbooks that use the 1900 or 1904 date system."""
+        filepath = p.join(io.DATA_DIR, filename)
+        assert {"date": "1982-05-04"} == next(io.read_xls(filepath))
+
+    def test_xls_uncommon_cells(self) -> None:
+        """Test reading error, duration, percent, and negative number cells."""
+        filepath = p.join(io.DATA_DIR, "cell_types.xlsx")
+        assert next(io.read_xls(filepath)) == {
+            "error": "",
+            "short_duration": "04:14:00",
+            "long_duration": "36:00:00",
+            "percent": "0.25",
+            "negative": "-3.0",
+        }
+
+    def test_sanitize_sheet_mode(self) -> None:
+        """Test that `sanitize_sheet`'s `mode` is deprecated."""
+        sheet = io.get_sheet(p.join(io.DATA_DIR, "test.xls"))
+
+        with pytest.warns(DeprecationWarning, match="`mode` is ignored"):
+            values = [v for i, v in io.sanitize_sheet(sheet, 0) if i == 1]
+
+        assert values[0] == "1982-05-04"
+
+    @pytest.mark.parametrize("kwarg", ["encoding", "on_demand"])
+    def test_xls_ignored_kwargs(self, kwarg: str) -> None:
+        """Test that ignored xls kwargs are deprecated."""
+        filepath = p.join(io.DATA_DIR, "test.xls")
+
+        with pytest.warns(DeprecationWarning, match=f"`{kwarg}` is ignored"):
+            records = io.read_xls(filepath, sanitize=True, **{kwarg: "utf-8"})
+            assert self.sheet0 == next(records)
+
+    def test_xls_no_deprecation_warning(self, recwarn: pytest.WarningsRecorder) -> None:
+        """Test that reading xls files without ignored kwargs doesn't warn."""
+        filepath = p.join(io.DATA_DIR, "test.xls")
+        assert self.sheet0 == next(io.read_xls(filepath, sanitize=True))
+        assert not [w for w in recwarn if w.category is DeprecationWarning]
+
+    @pytest.mark.parametrize("filename", ["test.xls", "test.xlsx"])
+    @pytest.mark.parametrize("opener", ["r", "rb", "r+b", "BytesIO"])
+    def test_xls_file_objects(self, filename: str, opener: str) -> None:
+        """Test reading xls/xlsx files from file like objects."""
+        filepath = p.join(io.DATA_DIR, filename)
+
+        if opener == "BytesIO":
+            with open(filepath, "rb") as f:
+                fobj = BytesIO(f.read())
+        else:
+            fobj = open(filepath, opener)
+
+        with fobj:
+            records = io.read_xls(fobj, sanitize=True, sheet=0)
+            assert self.sheet0 == next(records)
 
     def test_csv(self):
         """Test for reading csv files"""

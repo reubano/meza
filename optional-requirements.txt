@@ -1,3 +1,2 @@
 numpy>=1.10.2
 pandas>=0.17.1
-PyArrow<16.0.0

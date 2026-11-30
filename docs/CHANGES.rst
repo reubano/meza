@@ -1,11 +1,19 @@
 Changelog
 =========
 
+v0.48.1 (2026-11-30)
+--------------------
+
+Dev
+^^^
+
+- Fix Changelog header levels
+
 v0.48.0 (2026-11-30)
 --------------------
 
 New
-~~~
+^^^
 
 - ``meza.io.get_sheet`` opens an xls/xlsx sheet, e.g., for ``sanitize_sheet``.
 
@@ -13,7 +21,7 @@ New
   ``'{days}d {hours}h'``.
 
 Changes
-~~~~~~~
+^^^^^^^
 
 - ``read_xls``:
 
@@ -45,7 +53,7 @@ Changes
     ``None``.
 
 Fixes
-~~~~~
+^^^^^
 
 - ``read_xls``:
 
@@ -84,7 +92,7 @@ Fixes
   - ``combine`` when ``pred`` matches but ``op`` isn't passed
 
 Dev
-~~~
+^^^
 
 - pytest no longer collects stale copies of meza in ``build/`` and ``.eggs/``.
 
@@ -92,7 +100,7 @@ v0.47.2 (2026-11-29)
 --------------------
 
 Dev
-~~~
+^^^
 
 - ``manage.py`` works on Python 3.11 and newer.
 
@@ -100,11 +108,11 @@ v0.47.1 (2026-10-31)
 --------------------
 
 Fixes
-~~~~~
+^^^^^
 
 - ``to_datetime`` retries impossible dates (e.g., ``2/31/15``) on Python 3.14.
 
 Dev
-~~~
+^^^
 
 - CI tests PyPy 3.11.

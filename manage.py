@@ -1,7 +1,8 @@
 #!/usr/bin/env python
 # vim: sw=4:ts=4:expandtab
 
-""" A script to manage development tasks """
+"""A script to manage development tasks."""
+
 import inspect
 from os import path as p
 from subprocess import call, check_call, CalledProcessError
@@ -19,30 +20,30 @@ DEF_WHERE = ["meza", "tests", "examples", "setup.py", "manage.py"]
 
 
 def _upload():
-    """Upload distribution files"""
+    """Uploads distribution files."""
     _uploaddir = p.join(BASEDIR, "dist", "*")
     url = "https://upload.pypi.org/legacy/"
     check_call(["twine", "upload", "--repository-url", url, _uploaddir])
 
 
 def _sdist():
-    """Create a source distribution package"""
+    """Creates a source distribution package."""
     check_call(p.join(BASEDIR, "helpers", "srcdist"))
 
 
 def _wheel():
-    """Create a wheel package"""
+    """Creates a wheel package."""
     check_call(p.join(BASEDIR, "helpers", "wheel"))
 
 
 def _clean():
-    """Remove Python file and build artifacts"""
+    """Removes Python file and build artifacts."""
     check_call(p.join(BASEDIR, "helpers", "clean"))
 
 
 @manager.command
 def check():
-    """Check staged changes for lint errors"""
+    """Checks staged changes for lint errors."""
     exit(call(p.join(BASEDIR, "helpers", "check-stage")))
 
 
@@ -50,7 +51,7 @@ def check():
 @manager.arg("strict", "s", help="Check with pylint")
 @manager.command
 def lint(where=None, strict=False):
-    """Check style with linters"""
+    """Checks style with linters."""
     extra = where.split(" ") if where else DEF_WHERE
     args = ["pylint", "--rcfile=tests/pylintrc", "-rn", "-fparseable"]
 
@@ -58,7 +59,7 @@ def lint(where=None, strict=False):
         if strict:
             check_call(args + extra)
         else:
-            check_call(["flake8"] + extra)
+            check_call(["ruff", "check"] + extra)
     except CalledProcessError as e:
         exit(e.returncode)
 
@@ -66,18 +67,19 @@ def lint(where=None, strict=False):
 @manager.arg("where", "w", help="Modules to check")
 @manager.command
 def prettify(where=None):
-    """Prettify code with black"""
+    """Prettifies code with ruff."""
     extra = where.split(" ") if where else DEF_WHERE
 
     try:
-        check_call(["black"] + extra)
+        check_call(["ruff", "check", "--fix-only"] + extra)
+        check_call(["ruff", "format"] + extra)
     except CalledProcessError as e:
         exit(e.returncode)
 
 
 @manager.command
 def require():
-    """Create requirements.txt"""
+    """Creates requirements.txt."""
     cmd = "pip freeze -l | grep -vxFf dev-requirements.txt > requirements.txt"
     exit(call(cmd, shell=True))
 
@@ -99,7 +101,7 @@ def require():
 @manager.arg("debug", "D", help="Use nose.loader debugger", type=bool, default=False)
 @manager.command
 def test(where=None, stop=None, **kwargs):
-    """Run nose, tox, and script tests"""
+    """Runs nose, tox, and script tests."""
     opts = "-xv" if stop else "-v"
     opts += " --with-coverage" if kwargs.get("cover") else ""
     opts += " --failed" if kwargs.get("failed") else " --with-id"
@@ -121,13 +123,13 @@ def test(where=None, stop=None, **kwargs):
 
 @manager.command
 def register():
-    """Register package with PyPI"""
+    """Registers package with PyPI."""
     exit(call("python", p.join(BASEDIR, "setup.py"), "register"))
 
 
 @manager.command
 def release():
-    """Package and upload a release"""
+    """Packages and uploads a release."""
     try:
         _clean()
         _sdist()
@@ -139,7 +141,7 @@ def release():
 
 @manager.command
 def build():
-    """Create a source distribution and wheel package"""
+    """Creates a source distribution and wheel package."""
     try:
         _clean()
         _sdist()
@@ -150,7 +152,7 @@ def build():
 
 @manager.command
 def upload():
-    """Upload distribution files"""
+    """Uploads distribution files."""
     try:
         _upload()
     except CalledProcessError as e:
@@ -159,7 +161,7 @@ def upload():
 
 @manager.command
 def sdist():
-    """Create a source distribution package"""
+    """Creates a source distribution package."""
     try:
         _sdist()
     except CalledProcessError as e:
@@ -168,7 +170,7 @@ def sdist():
 
 @manager.command
 def wheel():
-    """Create a wheel package"""
+    """Creates a wheel package."""
     try:
         _wheel()
     except CalledProcessError as e:
@@ -177,7 +179,7 @@ def wheel():
 
 @manager.command
 def clean():
-    """Remove Python file and build artifacts"""
+    """Removes Python file and build artifacts."""
     try:
         _clean()
     except CalledProcessError as e:

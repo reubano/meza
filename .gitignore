@@ -70,3 +70,7 @@ build/*
 callgraph.svg
 ttyrecord
 
+
+# Claude: local state stays untracked; the land config is tracked
+.claude/*
+!.claude/land/

@@ -1,3 +1,39 @@
 [build-system]
 requires = ["setuptools>=42.0.2", "pkutils>=3.0.0,<4.0.0"]
 build-backend = "setuptools.build_meta"
+
+[tool.basedpyright]
+# `tox -e types` fails on errors missing from .basedpyright/baseline.json and drops
+# fixed ones from it automatically. Only grow it on purpose, via
+# `tox -e types -- --writebaseline`.
+include = ["meza", "tests", "examples"]
+typeCheckingMode = "standard"
+
+[tool.ruff]
+line-length = 88
+target-version = "py38"
+extend-exclude = ["app/lib/.ropeproject", "eggs"]
+
+[tool.ruff.format]
+# also format the code in docstring examples (doctests)
+docstring-code-format = true
+# keep each string's quotes: code is double-quoted, doctests single-quoted
+quote-style = "preserve"
+
+[tool.ruff.lint]
+# pycodestyle, pyflakes, mccabe, pydocstyle (google), plus a one-return rule
+# (PLR0911 + max-returns); D1 (missing docstrings) isn't enforced
+select = ["E", "W", "F", "C90", "D", "PLR0911"]
+# like riko: **kwargs are documented under Kwargs, not Args (D417 wants them in Args)
+ignore = ["W191", "E203", "E731", "F403", "F401", "D1", "D417"]
+# only change docstring text, so let `ruff check --fix` apply them
+extend-safe-fixes = ["D200", "D415"]
+
+[tool.ruff.lint.pydocstyle]
+convention = "google"
+
+[tool.ruff.lint.mccabe]
+max-complexity = 10
+
+[tool.ruff.lint.pylint]
+max-returns = 1

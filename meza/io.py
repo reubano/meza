@@ -729,23 +729,24 @@ def read_mdb(filepath, table=None, **kwargs):
 
 
 def read_dbf(filepath, **kwargs):
-    """Reads a dBase, Visual FoxPro, or FoxBase+ file
+    """Reads a dBase, Visual FoxPro, or FoxBase+ file.
 
     Args:
         filepath (str): The dbf file path or file like object.
-        kwargs (dict): Keyword arguments that are passed to the DBF reader.
 
     Kwargs:
         load (bool): Load all records into memory (default: false).
-        encoding (str): Character encoding (default: None, parsed from
-            the `language_driver`).
 
-        sanitize (bool): Underscorify and lowercase field names
-            (default: False).
+        encoding (str): Character encoding (default: None, parsed from the
+            `language_driver`).
 
+        sanitize (bool): Underscorify and lowercase field names (default: False).
         ignorecase (bool): Treat file name as case insensitive (default: true).
-        ignore_missing_memofile (bool): Suppress `MissingMemoFile` exceptions
-            (default: False).
+
+        ignore_missing_memofile (bool): Suppress `MissingMemoFile` exceptions (default:
+            False).
+
+        kwargs (Any): Keyword arguments that are passed to the DBF reader.
 
     Yields:
         OrderedDict: A row of data whose keys are the field names.
@@ -758,18 +759,19 @@ def read_dbf(filepath, **kwargs):
         >>> filepath = p.join(DATA_DIR, 'test.dbf')
         >>> records = read_dbf(filepath, sanitize=True)
         >>> next(records) == {
-        ...      'awater10': 12416573076,
-        ...      'aland10': 71546663636,
-        ...      'intptlat10': '+47.2400052',
-        ...      'lsad10': 'C2',
-        ...      'cd111fp': '08',
-        ...      'namelsad10': 'Congressional District 8',
-        ...      'funcstat10': 'N',
-        ...      'statefp10': '27',
-        ...      'cdsessn': '111',
-        ...      'mtfcc10': 'G5200',
-        ...      'geoid10': '2708',
-        ...      'intptlon10': '-092.9323194'}
+        ...     'awater10': 12416573076,
+        ...     'aland10': 71546663636,
+        ...     'intptlat10': '+47.2400052',
+        ...     'lsad10': 'C2',
+        ...     'cd111fp': '08',
+        ...     'namelsad10': 'Congressional District 8',
+        ...     'funcstat10': 'N',
+        ...     'statefp10': '27',
+        ...     'cdsessn': '111',
+        ...     'mtfcc10': 'G5200',
+        ...     'geoid10': '2708',
+        ...     'intptlon10': '-092.9323194',
+        ... }
         True
     """
     kwargs["lowernames"] = kwargs.pop("sanitize", None)

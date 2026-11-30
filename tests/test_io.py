@@ -569,6 +569,89 @@ class TestInput:
 
             assert expected == next(records)
 
+    @pytest.mark.parametrize(
+        "mode,encoding,position",
+        [("r", "latin-1", 0), ("rb", None, 100), ("rb", None, 0)],
+    )
+    def test_dbf_file_objects(
+        self, mode: str, encoding: str | None, position: int
+    ) -> None:
+        """Test reading dbf file objects in any mode, position, or with `load`."""
+        filepath = p.join(io.DATA_DIR, "test.dbf")
+
+        with open(filepath, mode, encoding=encoding) as f:
+            f.seek(position)
+            records = list(io.read_dbf(f, sanitize=True, load=True))
+
+        assert len(records) == 8
+        assert records[0]["geoid10"] == "2708"
+
+    def test_dbf_attributes(self) -> None:
+        """Test the attributes of a dbf table."""
+        with open(p.join(io.DATA_DIR, "test.dbf"), "rb") as f:
+            table = dbf.DBF2(f)
+
+        assert table.name == "test"
+        assert str(table.date) == "2010-12-03"
+        assert table.encoding == "ascii"
+        assert len(table.field_names) == 12
+
+        with pytest.raises(AttributeError):
+            getattr(table, "nonexistent")
+
+    def test_dbf_ignorecase(self, tmp_path: Path) -> None:
+        """Test finding dbf files regardless of their file name's case."""
+        shutil.copy(p.join(io.DATA_DIR, "test.dbf"), tmp_path / "TEST.DBF")
+        records = io.read_dbf(str(tmp_path / "test.dbf"))
+        assert next(records)["GEOID10"] == "2708"
+
+        with open(tmp_path / "TEST.DBF", "rb") as f:
+            assert next(io.read_dbf(f))["GEOID10"] == "2708"
+
+    def test_dbf_errors(self, tmp_path: Path) -> None:
+        """Test reading missing files, BytesIO objects, and unknown kwargs."""
+        filepath = p.join(io.DATA_DIR, "test.dbf")
+
+        with pytest.raises(DBFNotFound):
+            next(io.read_dbf(str(tmp_path / "missing.dbf")))
+
+        with pytest.raises(TypeError):
+            with open(filepath, "rb") as f:
+                next(io.read_dbf(BytesIO(f.read())))
+
+        with pytest.raises(TypeError):
+            next(io.read_dbf(filepath, bogus=True))
+
+        with pytest.raises(TypeError):
+            with open(filepath, "rb") as f:
+                next(io.read_dbf(f, bogus=True))
+
+    def test_html_empty_table(self) -> None:
+        """Test reading an html table without rows."""
+        assert [] == list(io.read_html(StringIO("<table></table>")))
+
+    def test_mdb(self, monkeypatch: pytest.MonkeyPatch) -> None:
+        """Test reading an mdb table via (faked) mdbtools."""
+
+        class Process:
+            def __init__(self, *args: Any, **kwargs: Any) -> None:
+                self.stdout = StringIO("Name,Value\nalpha,1\nbeta,2\n")
+
+        monkeypatch.setattr(io, "check_output", lambda args: b"table1\n")
+        monkeypatch.setattr(io, "Popen", Process)
+        records = io.read_mdb("file.mdb", sanitize=True)
+        expected = [{"name": "alpha", "value": "1"}, {"name": "beta", "value": "2"}]
+        assert expected == list(records)
+
+    def test_mdb_without_mdbtools(self, monkeypatch: pytest.MonkeyPatch) -> None:
+        """Test reading an mdb file when mdbtools isn't installed."""
+
+        def check_output(args: list[str]) -> bytes:
+            raise OSError
+
+        monkeypatch.setattr(io, "check_output", check_output)
+        assert [None] == list(io.read_mdb("file.mdb"))
+
     def test_vertical_table(self):  # pylint: disable=R0201
         """Test for reading a vertical html table"""
         filepath = p.join(io.DATA_DIR, "vertical_table.html")

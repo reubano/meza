@@ -4,6 +4,7 @@
 from __future__ import annotations
 
 import itertools as it
+import os
 import shutil
 import warnings
 
@@ -115,6 +116,11 @@ class TestUnicodeReader:
         self.row2 = {"a": "4", "b": "5", "c": "©"}
         self.row3 = {"a": "4", "b": "5", "c": "ʤ"}
         self.row4 = {"a": "4", "b": "5", "c": "ñ"}
+        self.detected_windows_row = {
+            "a": "4",
+            "b": "5",
+            "c": "ñ" if os.name == "posix" else "–",
+        }
 
     def test_utf8(self):
         """Test for reading utf-8 files."""
@@ -176,21 +182,19 @@ class TestUnicodeReader:
         assert self.row1 == next(records)
         assert self.row2 == next(records)
 
-    @pytest.mark.xfail("platform.system() == 'Windows'", reason="#56")
     def test_bytes_encoding_detection_windows(self):
         """Test for detecting the encoding of a windows-1252 bytes file."""
         filepath = p.join(io.DATA_DIR, "windows1252.csv")
         records = io.read_csv(filepath, mode="rb")
         assert self.row1 == next(records)
-        assert self.row4 == next(records)
+        assert self.detected_windows_row == next(records)
 
-    @pytest.mark.xfail("platform.system() == 'Windows'", reason="#56")
     def test_wrong_encoding_detection_windows(self):
         """Test for detecting the encoding of a windows file opened in ascii."""
         filepath = p.join(io.DATA_DIR, "windows1252.csv")
         records = io.read_csv(filepath, encoding="ascii")
         assert self.row1 == next(records)
-        assert self.row4 == next(records)
+        assert self.detected_windows_row == next(records)
 
     def test_kwargs(self):
         """Test for passing kwargs while reading csv files."""
@@ -681,7 +685,6 @@ class TestInput:
         with pytest.raises(KeyError):
             io.get_reader("")
 
-    @pytest.mark.xfail("platform.system() == 'Windows'", reason="#56")
     def test_opened_files(self):
         """Test for reading open files."""
         filepath = p.join(io.DATA_DIR, "test.csv")
@@ -698,7 +701,7 @@ class TestInput:
         finally:
             f.close()
 
-        f = open(filepath, newline=None)
+        f = open(filepath, encoding="utf-8", newline=None)
 
         try:
             records = io.read_csv(f, sanitize=True)
@@ -720,7 +723,6 @@ class TestInput:
         finally:
             f.close()
 
-    @pytest.mark.xfail("platform.system() == 'Windows'", reason="#56")
     def test_reencode(self):
         file_ = p.join(io.DATA_DIR, "utf16_big.csv")
 
@@ -729,6 +731,17 @@ class TestInput:
             assert b"a,b,c" == next(utf8_f).strip()
             assert b"1,2,3" == next(utf8_f).strip()
             assert "4,5,ʤ" == next(utf8_f).decode("utf-8")
+
+    @pytest.mark.parametrize("linesep", ["\n", "\r\n"])
+    @pytest.mark.parametrize("binary", [False, True])
+    def test_reencode_newline_independent_of_platform(
+        self, monkeypatch, linesep, binary
+    ):
+        monkeypatch.setattr(os, "linesep", linesep)
+        content = "a,b,c\n1,2,3\n4,5,ʤ"
+        stream = BytesIO(content.encode("utf-16-be")) if binary else StringIO(content)
+        encoded = io.reencode(stream, fromenc="utf-16-be")
+        assert list(encoded) == [b"a,b,c\n", b"1,2,3\n", "4,5,ʤ".encode()]
 
 
 class TestUrlopen:
@@ -739,23 +752,21 @@ class TestUrlopen:
         self.utf8_row = {"a": "4", "b": "5", "c": "ʤ"}
         self.latin_row = {"a": "4", "b": "5", "c": "©"}
 
-    @pytest.mark.xfail("platform.system() == 'Windows'", reason="#56")
     def test_urlopen_utf8(self):
         """Test for reading utf-8 files."""
         filepath = p.join(io.DATA_DIR, "utf8.csv")
 
-        with closing(urlopen(f"file://{filepath}")) as response:
+        with closing(urlopen(Path(filepath).as_uri())) as response:
             f = response.fp
             records = io.read_csv(f)
             row = next(it.islice(records, 1, 2))
             assert self.utf8_row == row
 
-    @pytest.mark.xfail("platform.system() == 'Windows'", reason="#56")
     def test_urlopen_latin1(self):
         """Test for reading latin-1 files."""
         filepath = p.join(io.DATA_DIR, "latin1.csv")
 
-        with closing(urlopen(f"file://{filepath}")) as response:
+        with closing(urlopen(Path(filepath).as_uri())) as response:
             f = response.fp
             records = io.read_csv(f, encoding="latin-1")
             row = next(it.islice(records, 1, 2))

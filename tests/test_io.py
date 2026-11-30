@@ -660,8 +660,23 @@ class TestInput:
         with pytest.raises(StopIteration):
             next(records)
 
-    def test_excel_html_export(self):  # pylint: disable=R0201
+    @pytest.mark.parametrize("parser", ["lxml", "html.parser"])
+    def test_excel_html_export(self, parser, monkeypatch):
         """Test for reading an html table exported from excel."""
+        if parser == "lxml":
+            pytest.importorskip("lxml")
+
+        beautiful_soup = io.BeautifulSoup
+        used_parsers = []
+
+        def parse(markup, features):
+            if parser == "html.parser" and features != parser:
+                raise io.FeatureNotFound(features)
+
+            used_parsers.append(features)
+            return beautiful_soup(markup, features)
+
+        monkeypatch.setattr(io, "BeautifulSoup", parse)
         filepath = p.join(io.DATA_DIR, "test.htm")
         records = io.read_html(filepath, sanitize=True, first_row_as_header=True)
 
@@ -673,6 +688,7 @@ class TestInput:
         }
 
         assert expected == next(records)
+        assert used_parsers == [parser]
 
     def test_get_reader(self):  # pylint: disable=R0201
         """Test for reading a file via the reader selector."""

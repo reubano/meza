@@ -473,6 +473,8 @@ def to_date(content, date_format=None, warn=False, **kwargs):
     Returns:
         date
     """
+    # `dt_format` would make `to_datetime` return a string
+    kwargs.pop("dt_format", None)
     value = to_datetime(content, warn=warn, **kwargs).date()
     return value.strftime(date_format) if date_format else value
 
@@ -548,6 +550,10 @@ def to_filepath(filepath, **kwargs):
             filename = resource_id
     elif isdir or name_from_id:
         filename = resource_id
+
+    if isdir and not filename:
+        msg = "A `resource_id` or `content-disposition` header is required when "
+        raise ValueError(msg + "`filepath` is a directory.")
 
     if isdir and filename.startswith("export?format="):
         filename = "{}.{}".format(resource_id, filename.split("=")[1])
@@ -840,7 +846,7 @@ def records2csv(records, encoding=ENCODING, bom=False, skip_header=False):
     irecords = iter(records)
 
     if bom:
-        f.write(BOM.encode(encoding))
+        f.write(BOM)
 
     row = next(irecords)
     w = csv.DictWriter(f, list(row.keys()))

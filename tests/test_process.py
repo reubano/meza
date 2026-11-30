@@ -1,16 +1,18 @@
 # vim: sw=4:ts=4:expandtab
-"""
-tests.test_process
-~~~~~~~~~~~~~~~~~~
+"""Provides main unit tests."""
+
+from __future__ import annotations
 
 Provides main unit tests.
 """
 import itertools as it
 
+from datetime import date
 from decimal import Decimal
 from functools import partial
 from operator import itemgetter, truediv, eq, is_not, contains
 from collections import defaultdict
+from typing import Any
 
 import pytest
 
@@ -76,6 +78,27 @@ class Test:
         assert 2 == result["count"]
         assert Decimal("0.87") == result["confidence"]
         assert not result["accurate"]
+
+    def test_detect_types_empty(self) -> None:
+        """Test detecting types of empty records."""
+        records, result = pr.detect_types([])
+        assert [] == list(records)
+        expected = {"confidence": 0, "types": [], "count": 0, "accurate": False}
+        assert expected == result
+
+    def test_typecast_unknown_type(self) -> None:
+        """Test that an unknown type raises a clear error."""
+        types = [{"id": "a", "type": "bogus"}]
+
+        with pytest.raises(ValueError, match="Unknown type `bogus` for field `a`"):
+            list(pr.type_cast([{"a": "1"}], types))
+
+    def test_typecast_dt_format(self) -> None:
+        """Test that `dt_format` only applies to datetime fields."""
+        records = [{"d": "5/4/82", "dt": "5/4/82 2:00 pm"}]
+        types = [{"id": "d", "type": "date"}, {"id": "dt", "type": "datetime"}]
+        casted = pr.type_cast(records, types, dt_format="%Y-%m-%d %H:%M")
+        assert {"d": date(1982, 5, 4), "dt": "1982-05-04 14:00"} == next(casted)
 
     def test_detect_types_datetimes_midnight(self):
         records = it.repeat({"foo": "2000-01-01 00:00:00"})
@@ -241,6 +264,24 @@ class Test:
         rules = [{"fields": ["name"], "pattern": "o"}]
         result = next(pr.grep(records, rules, inverse=True))["name"]
         assert "bill" == result
+
+    @pytest.mark.parametrize(
+        "records,rules,any_match,expected",
+        [
+            ([{"a": "x"}], [], False, [{"a": "x"}]),
+            ([{"a": "x"}], [], True, []),
+            ([{"a": "x"}], [{"pattern": "x", "fields": []}], False, [{"a": "x"}]),
+        ],
+    )
+    def test_grep_nothing_to_check(
+        self,
+        records: list[dict[str, str]],
+        rules: list[dict[str, Any]],
+        any_match: bool,
+        expected: list[dict[str, str]],
+    ) -> None:
+        """Test grep when there are no rules or fields to check."""
+        assert expected == list(pr.grep(records, rules, any_match=any_match))
 
     def test_pivot(self):
         records = [

@@ -1633,9 +1633,7 @@ def read_html(filepath, table=0, mode="r", **kwargs):
         first_row_as_header = kwargs.get("first_row_as_header")
         tbl = _find_table(soup, table)
 
-        if tbl:
-            rows = tbl.find_all("tr")
-
+        if rows := tbl.find_all("tr") if tbl else []:
             for num, a_row in enumerate(rows):
                 if a_row.find("th"):
                     break

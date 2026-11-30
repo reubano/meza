@@ -188,6 +188,11 @@ class TestIterStringIO:
         assert 6 == ft.combine(x, y, "b", pred=pred, op=sum)
         assert 5 == ft.combine(x, y, "c", pred=pred, op=sum)
 
+    def test_combine_without_op(self) -> None:
+        """Test that combining matching values without `op` raises a clear error."""
+        with pytest.raises(ValueError, match="`op` is required"):
+            ft.combine({"a": 1}, {"a": 2}, "a", pred="a")
+
     def test_op_everseen(self):
         content = [4, 6, 3, 8, 2, 1]
         expected = [4, 4, 3, 3, 2, 1]

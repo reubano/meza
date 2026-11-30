@@ -1059,7 +1059,14 @@ def combine(x, y, key, value=None, pred=None, op=None, default=0):
     except TypeError:
         passed = pred(y) == value
 
-    return op([x.get(key, default), value]) if passed else value
+    if not passed:
+        combined = value
+    elif op is None:
+        raise ValueError("`op` is required when `pred` matches.")
+    else:
+        combined = op([x.get(key, default), value])
+
+    return combined
 
 
 def flatten(record, prefix=None):

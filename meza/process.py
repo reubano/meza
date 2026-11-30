@@ -110,9 +110,13 @@ def type_cast(records, types=None, warn=False, **kwargs):
     types = types or []
     field_types = {t["id"]: t["type"] for t in types}
 
+    for t in types:
+        if t["type"] not in switch:
+            raise ValueError(f"Unknown type `{t['type']}` for field `{t['id']}`.")
+
     for row in records:
         tups = ((k, field_types.get(k, "iden"), v) for k, v in row.items())
-        yield {k: switch.get(t)(v, warn=warn, **kwargs) for k, t, v in tups}
+        yield {k: switch[t](v, warn=warn, **kwargs) for k, t, v in tups}
 
 
 def json_recode(records):
@@ -233,7 +237,6 @@ def gen_types(tally):
         >>> types[4] == {'id': 'field_5', 'type': 'datetime'}
         True
     """
-
     comp_types = [
         ({"float", "int"}, "float"),
         ({"date", "time", "datetime"}, "datetime"),
@@ -316,6 +319,7 @@ def detect_types(records, min_conf=0.95, hweight=6, max_iter=100):
     records = iter(records)
     tally = {}
     consumed = []
+    types, confidence, count = [], 0, 0
 
     if hweight < 1:
         raise ValueError("`hweight` must be greater than or equal to 1!")
@@ -352,7 +356,7 @@ def detect_types(records, min_conf=0.95, hweight=6, max_iter=100):
         "confidence": confidence,
         "types": types,
         "count": count,
-        "accurate": confidence >= min_conf,
+        "accurate": count > 0 and confidence >= min_conf,
     }
 
     return records, result
@@ -1016,6 +1020,7 @@ def grep(records, rules, fields=None, any_match=False, inverse=False):
 
     def predicate(record):
         def_fields = fields or record.keys()
+        passed = not any_match
 
         for rule in rules:
             for field in rule.get("fields", def_fields):

@@ -1,2 +1,4 @@
 numpy>=1.10.2
 pandas>=0.17.1
+# Python 3.8 on macOS ARM64 lacks compatible recent lxml wheels.
+lxml>=4.6.0; python_version >= "3.9" or sys_platform != "darwin" or platform_machine != "arm64"

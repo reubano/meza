@@ -4,7 +4,9 @@
 from __future__ import annotations
 
 import itertools as it
+import os
 import shutil
+import sys
 import warnings
 
 from os import path as p
@@ -115,6 +117,11 @@ class TestUnicodeReader:
         self.row2 = {"a": "4", "b": "5", "c": "©"}
         self.row3 = {"a": "4", "b": "5", "c": "ʤ"}
         self.row4 = {"a": "4", "b": "5", "c": "ñ"}
+        self.detected_windows_row = {
+            "a": "4",
+            "b": "5",
+            "c": "ñ" if os.name == "posix" else "–",
+        }
 
     def test_utf8(self):
         """Test for reading utf-8 files."""
@@ -176,21 +183,19 @@ class TestUnicodeReader:
         assert self.row1 == next(records)
         assert self.row2 == next(records)
 
-    @pytest.mark.xfail("platform.system() == 'Windows'", reason="#56")
     def test_bytes_encoding_detection_windows(self):
         """Test for detecting the encoding of a windows-1252 bytes file."""
         filepath = p.join(io.DATA_DIR, "windows1252.csv")
         records = io.read_csv(filepath, mode="rb")
         assert self.row1 == next(records)
-        assert self.row4 == next(records)
+        assert self.detected_windows_row == next(records)
 
-    @pytest.mark.xfail("platform.system() == 'Windows'", reason="#56")
     def test_wrong_encoding_detection_windows(self):
         """Test for detecting the encoding of a windows file opened in ascii."""
         filepath = p.join(io.DATA_DIR, "windows1252.csv")
         records = io.read_csv(filepath, encoding="ascii")
         assert self.row1 == next(records)
-        assert self.row4 == next(records)
+        assert self.detected_windows_row == next(records)
 
     def test_kwargs(self):
         """Test for passing kwargs while reading csv files."""
@@ -641,6 +646,39 @@ class TestInput:
         expected = [{"name": "alpha", "value": "1"}, {"name": "beta", "value": "2"}]
         assert expected == list(records)
 
+    @pytest.mark.parametrize(
+        ("encoding", "expected"),
+        [
+            (None, [{"Nam�e": "caf�", "Value": "ok"}]),
+            ("cp1252", [{"Namÿe": "café", "Value": "ok"}]),
+        ],
+    )
+    def test_mdb_export_encoding(
+        self, monkeypatch: pytest.MonkeyPatch, encoding: str | None, expected: list
+    ) -> None:
+        """Test decoding invalid bytes in the header and data of an export."""
+        popen = io.Popen
+
+        def export(_: list, **kwargs: Any) -> Any:
+            code = r"sys.stdout.buffer.write(b'Nam\xffe;Value\ncaf\xe9;ok\n')"
+            return popen([sys.executable, "-c", "import sys; " + code], **kwargs)
+
+        monkeypatch.setattr(io, "check_output", lambda args: b"table1\n")
+        monkeypatch.setattr(io, "Popen", export)
+        records = io.read_mdb("file.mdb", encoding=encoding, delimiter=";")
+        assert expected == list(records)
+
+    @pytest.mark.skipif(
+        not shutil.which("mdb-tables") or not shutil.which("mdb-export"),
+        reason="mdbtools is not installed",
+    )
+    def test_mdb_binary_data(self) -> None:
+        """Test a generated MDB whose OLE payload contains invalid UTF-8 bytes."""
+        filepath = p.join(io.DATA_DIR, "encoded.mdb")
+        assert list(io.read_mdb(filepath, table="Sample")) == [
+            {"Name": "café", "Payload": "��A"}
+        ]
+
     def test_mdb_without_mdbtools(self, monkeypatch: pytest.MonkeyPatch) -> None:
         """Test reading an mdb file when mdbtools isn't installed."""
 
@@ -660,8 +698,23 @@ class TestInput:
         with pytest.raises(StopIteration):
             next(records)
 
-    def test_excel_html_export(self):  # pylint: disable=R0201
+    @pytest.mark.parametrize("parser", ["lxml", "html.parser"])
+    def test_excel_html_export(self, parser, monkeypatch):
         """Test for reading an html table exported from excel."""
+        if parser == "lxml":
+            pytest.importorskip("lxml")
+
+        beautiful_soup = io.BeautifulSoup
+        used_parsers = []
+
+        def parse(markup, features):
+            if parser == "html.parser" and features != parser:
+                raise io.FeatureNotFound(features)
+
+            used_parsers.append(features)
+            return beautiful_soup(markup, features)
+
+        monkeypatch.setattr(io, "BeautifulSoup", parse)
         filepath = p.join(io.DATA_DIR, "test.htm")
         records = io.read_html(filepath, sanitize=True, first_row_as_header=True)
 
@@ -673,6 +726,7 @@ class TestInput:
         }
 
         assert expected == next(records)
+        assert used_parsers == [parser]
 
     def test_get_reader(self):  # pylint: disable=R0201
         """Test for reading a file via the reader selector."""
@@ -681,7 +735,6 @@ class TestInput:
         with pytest.raises(KeyError):
             io.get_reader("")
 
-    @pytest.mark.xfail("platform.system() == 'Windows'", reason="#56")
     def test_opened_files(self):
         """Test for reading open files."""
         filepath = p.join(io.DATA_DIR, "test.csv")
@@ -698,7 +751,7 @@ class TestInput:
         finally:
             f.close()
 
-        f = open(filepath, newline=None)
+        f = open(filepath, encoding="utf-8", newline=None)
 
         try:
             records = io.read_csv(f, sanitize=True)
@@ -720,7 +773,6 @@ class TestInput:
         finally:
             f.close()
 
-    @pytest.mark.xfail("platform.system() == 'Windows'", reason="#56")
     def test_reencode(self):
         file_ = p.join(io.DATA_DIR, "utf16_big.csv")
 
@@ -729,6 +781,17 @@ class TestInput:
             assert b"a,b,c" == next(utf8_f).strip()
             assert b"1,2,3" == next(utf8_f).strip()
             assert "4,5,ʤ" == next(utf8_f).decode("utf-8")
+
+    @pytest.mark.parametrize("linesep", ["\n", "\r\n"])
+    @pytest.mark.parametrize("binary", [False, True])
+    def test_reencode_newline_independent_of_platform(
+        self, monkeypatch, linesep, binary
+    ):
+        monkeypatch.setattr(os, "linesep", linesep)
+        content = "a,b,c\n1,2,3\n4,5,ʤ"
+        stream = BytesIO(content.encode("utf-16-be")) if binary else StringIO(content)
+        encoded = io.reencode(stream, fromenc="utf-16-be")
+        assert list(encoded) == [b"a,b,c\n", b"1,2,3\n", "4,5,ʤ".encode()]
 
 
 class TestUrlopen:
@@ -739,23 +802,21 @@ class TestUrlopen:
         self.utf8_row = {"a": "4", "b": "5", "c": "ʤ"}
         self.latin_row = {"a": "4", "b": "5", "c": "©"}
 
-    @pytest.mark.xfail("platform.system() == 'Windows'", reason="#56")
     def test_urlopen_utf8(self):
         """Test for reading utf-8 files."""
         filepath = p.join(io.DATA_DIR, "utf8.csv")
 
-        with closing(urlopen(f"file://{filepath}")) as response:
+        with closing(urlopen(Path(filepath).as_uri())) as response:
             f = response.fp
             records = io.read_csv(f)
             row = next(it.islice(records, 1, 2))
             assert self.utf8_row == row
 
-    @pytest.mark.xfail("platform.system() == 'Windows'", reason="#56")
     def test_urlopen_latin1(self):
         """Test for reading latin-1 files."""
         filepath = p.join(io.DATA_DIR, "latin1.csv")
 
-        with closing(urlopen(f"file://{filepath}")) as response:
+        with closing(urlopen(Path(filepath).as_uri())) as response:
             f = response.fp
             records = io.read_csv(f, encoding="latin-1")
             row = next(it.islice(records, 1, 2))

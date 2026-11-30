@@ -210,18 +210,18 @@ class Reencoder(StreamReader):
             >>> encoding = 'utf-16-be'
             >>> eff = p.join(DATA_DIR, 'utf16_big.csv')
             >>>
-            >>> with open(eff, 'rb') as f:  # doctest: +SKIP
+            >>> with open(eff, 'rb') as f:
             ...     reenc = Reencoder(f, encoding)
             ...     first = reenc.readline(keepends=False)
             ...     first.decode('utf-8') == '\ufeffa,b,c'
             ...     reenc.readlines()[1].decode('utf-8') == '4,5,ʤ'
             True
             True
-            >>> with open(eff, 'rb') as f:  # doctest: +SKIP
+            >>> with open(eff, 'rb') as f:
             ...     reenc = Reencoder(f, encoding, decode=True)
             ...     reenc.readline(keepends=False) == '\ufeffa,b,c'
             True
-            >>> with open(eff, encoding=encoding) as f:  # doctest: +SKIP
+            >>> with open(eff, encoding=encoding) as f:
             ...     reenc = Reencoder(f, remove_BOM=True)
             ...     reenc.readline(keepends=False) == b'a,b,c'
             ...     reenc.readline() == b'1,2,3\n'
@@ -245,11 +245,11 @@ class Reencoder(StreamReader):
         if bytes_mode:
             decoded = iterdecode(chained, fromenc)
             self.binary = rencode
-            proper_newline = first_line.endswith(os.linesep.encode(fromenc))
+            proper_newline = first_line.endswith("\n".encode(fromenc))
         else:
             decoded = chained
             self.binary = bytes_mode or rencode
-            proper_newline = first_line.endswith(os.linesep)
+            proper_newline = first_line.endswith("\n")
 
         stream = iterencode(decoded, toenc) if rencode else decoded
 
@@ -679,7 +679,14 @@ def _read_mdb_table(
     sanitize = kwargs.pop("sanitize", None)
     dedupe = kwargs.pop("dedupe", False)
     table = table or check_output(args).splitlines()[0]
-    pkwargs = {"stdout": PIPE, "bufsize": 1, "universal_newlines": True}
+    encoding = kwargs.pop("encoding", None) or "utf-8"
+    pkwargs = {
+        "stdout": PIPE,
+        "bufsize": 1,
+        "universal_newlines": True,
+        "encoding": encoding,
+        "errors": "replace",
+    }
 
     # https://stackoverflow.com/a/2813530/408556
     # https://stackoverflow.com/a/17698359/408556
@@ -704,7 +711,7 @@ def _read_mdb_table(
 
 
 def read_mdb(filepath, table=None, **kwargs):
-    """Reads an MS Access file.
+    """Reads an MS Access file and replaces undecodable bytes with `�`.
 
     Args:
         filepath (str): The mdb file path.
@@ -714,6 +721,7 @@ def read_mdb(filepath, table=None, **kwargs):
         sanitize (bool): Underscorify and lowercase field names (default: False).
         dedupe (bool): Deduplicate field names (default: False).
         ignorecase (bool): Treat file name as case insensitive (default: true).
+        encoding (str): Output character encoding (default: utf-8).
         kwargs (Any): Keyword arguments that are passed to the csv reader.
 
     Yields:
@@ -749,11 +757,9 @@ def read_mdb(filepath, table=None, **kwargs):
     try:
         check_output(args)
     except OSError:
-        logger.error(
-            "You must install [mdbtools]"
-            "(http://sourceforge.net/projects/mdbtools/) in order to use "
-            "this function"
-        )
+        url = "http://sourceforge.net/projects/mdbtools"
+        msg = f"You must install [mdbtools] ({url}) in order to use this function"
+        logger.error(msg)
         yield
         installed = False
     except CalledProcessError:
@@ -1630,7 +1636,7 @@ def read_html(filepath, table=0, mode="r", **kwargs):
     def reader(f, **kwargs):
         """File reader."""
         try:
-            soup = BeautifulSoup(f, "lxml-xml")
+            soup = BeautifulSoup(f, "lxml")
         except FeatureNotFound:
             soup = BeautifulSoup(f, "html.parser")
 
@@ -1811,7 +1817,7 @@ def reencode(f, fromenc=ENCODING, toenc=ENCODING, **kwargs):
     Examples:
         >>> eff = p.join(DATA_DIR, 'utf16_big.csv')
         >>>
-        >>> with open(eff, 'rb') as f:  # doctest: +SKIP
+        >>> with open(eff, 'rb') as f:
         ...     encoded = reencode(f, 'utf-16-be', remove_BOM=True)
         ...     encoded.readline(keepends=False) == b'a,b,c'
         True

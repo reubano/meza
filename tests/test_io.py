@@ -6,6 +6,7 @@ from __future__ import annotations
 import itertools as it
 import os
 import shutil
+import sys
 import warnings
 
 from os import path as p
@@ -644,6 +645,46 @@ class TestInput:
         records = io.read_mdb("file.mdb", sanitize=True)
         expected = [{"name": "alpha", "value": "1"}, {"name": "beta", "value": "2"}]
         assert expected == list(records)
+
+    @pytest.mark.parametrize(
+        ("encoding", "expected"),
+        [
+            (None, [{"Nam�e": "caf�", "Value": "ok"}]),
+            ("cp1252", [{"Namÿe": "café", "Value": "ok"}]),
+        ],
+    )
+    def test_mdb_export_encoding(
+        self, monkeypatch: pytest.MonkeyPatch, encoding: str | None, expected: list
+    ) -> None:
+        """Test decoding invalid bytes in the header and data of an export."""
+        popen = io.Popen
+
+        def export(args: list, **kwargs: Any) -> Any:
+            return popen(
+                [
+                    sys.executable,
+                    "-c",
+                    r"import sys; "
+                    r"sys.stdout.buffer.write(b'Nam\xffe;Value\ncaf\xe9;ok\n')",
+                ],
+                **kwargs,
+            )
+
+        monkeypatch.setattr(io, "check_output", lambda args: b"table1\n")
+        monkeypatch.setattr(io, "Popen", export)
+        records = io.read_mdb("file.mdb", encoding=encoding, delimiter=";")
+        assert expected == list(records)
+
+    @pytest.mark.skipif(
+        not shutil.which("mdb-tables") or not shutil.which("mdb-export"),
+        reason="mdbtools is not installed",
+    )
+    def test_mdb_binary_data(self) -> None:
+        """Test a generated MDB whose OLE payload contains invalid UTF-8 bytes."""
+        filepath = p.join(io.DATA_DIR, "encoding.mdb")
+        assert list(io.read_mdb(filepath, table="Sample")) == [
+            {"Name": "café", "Payload": "��A"}
+        ]
 
     def test_mdb_without_mdbtools(self, monkeypatch: pytest.MonkeyPatch) -> None:
         """Test reading an mdb file when mdbtools isn't installed."""

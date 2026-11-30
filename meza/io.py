@@ -1386,7 +1386,10 @@ def read_json(filepath, mode="r", path="item", newline=False):
         ...     'integer': 40}
         True
     """
-    reader = lambda f, **kw: map(json.loads, f) if newline else items(f, path)
+
+    def reader(f: IO[str], **_: Any) -> Iterator[Any]:
+        return map(json.loads, f) if newline else items(_Utf8Reader(f), path)
+
     return read_any(filepath, reader, mode)
 
 
@@ -1464,7 +1467,7 @@ def read_geojson(filepath, key="id", mode="r", **kwargs):
     def reader(f, **kwargs):
         """File reader"""
         try:
-            features = items(f, "features.item")
+            features = items(_Utf8Reader(f), "features.item")
         except KeyError:
             raise TypeError("Only GeoJSON with features are supported.")
         else:

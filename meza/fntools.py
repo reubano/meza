@@ -220,9 +220,12 @@ class Andand:
     def __getattr__(self, name):
         try:
             item = getattr(self.item, name)
-            return item if name == "item" else Andand(item)
         except AttributeError:
-            return Andand()
+            attr = Andand()
+        else:
+            attr = item if name == "item" else Andand(item)
+
+        return attr
 
     def __call__(self):
         return self.item
@@ -418,9 +421,11 @@ def find_type(_type, content, n=0):
     try:
         found = next(it.islice(filter(func, content), n, None))
     except StopIteration:
-        return -1
+        index = -1
     else:
-        return content.index(found)
+        index = content.index(found)
+
+    return index
 
 
 def strip(value, thousand_sep=",", decimal_sep="."):
@@ -898,9 +903,11 @@ def find(*args, **kwargs):
     func = funcs.get(method, method)
 
     try:
-        return next(func(*args, **kwargs))
+        found = next(func(*args, **kwargs))
     except StopIteration:
-        return default
+        found = default
+
+    return found
 
 
 def fill(previous, current, **kwargs):
@@ -1241,6 +1248,8 @@ def sum_and_count(x, y):
     True
     """
     try:
-        return (x[0] + y, x[1] + 1)
+        summed = (x[0] + y, x[1] + 1)
     except TypeError:
-        return ((x or 0) + (y or 0), len([i for i in [x, y] if i is not None]))
+        summed = ((x or 0) + (y or 0), len([i for i in [x, y] if i is not None]))
+
+    return summed

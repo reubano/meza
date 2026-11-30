@@ -313,9 +313,11 @@ def patch_http_response_read(func):
     def inner(*args):
         """inner"""
         try:
-            return func(*args)
+            response = func(*args)
         except client.IncompleteRead as err:
-            return err.partial
+            response = err.partial
+
+        return response
 
     return inner
 
@@ -354,9 +356,11 @@ def _remove_bom_from_list(row, bom):
 def _remove_bom_from_scalar(row, bom):
     """Remove a byte order marker (BOM) from a scalar"""
     try:
-        return row.lstrip(bom)
+        bomless = row.lstrip(bom)
     except AttributeError:
-        return row
+        bomless = row
+
+    return bomless
 
 
 def is_listlike(item):
@@ -649,6 +653,41 @@ def _read_csv(f, header=None, has_header=True, first_col=0, **kwargs):
             yield row
 
 
+def _read_mdb_table(
+    filepath: str, table: str | bytes | None, args: list[str], **kwargs: Any
+) -> Iterator[dict[str, str]]:
+    """Reads an mdb table with `mdb-export`.
+
+    Alternatively reads the file's first table (listed by the `args` command) if `table`
+    is empty. Besides `sanitize` and `dedupe`, also passes `kwargs` to `csv.reader`.
+    """
+    sanitize = kwargs.pop("sanitize", None)
+    dedupe = kwargs.pop("dedupe", False)
+    table = table or check_output(args).splitlines()[0]
+    pkwargs = {"stdout": PIPE, "bufsize": 1, "universal_newlines": True}
+
+    # https://stackoverflow.com/a/2813530/408556
+    # https://stackoverflow.com/a/17698359/408556
+    process = Popen(["mdb-export", filepath, table], **pkwargs)
+
+    # `stdout=PIPE` guarantees `process.stdout` is a file
+    with cast(IO[str], process.stdout) as pipe:
+        first_line = StringIO(str(pipe.readline()))
+        names = next(csv.reader(first_line, **kwargs))
+        uscored = ft.underscorify(names) if sanitize else names
+        header = list(ft.dedupe(uscored) if dedupe else uscored)
+
+        for line in iter(pipe.readline, b""):
+            try:
+                next_line = StringIO(str(line))
+                values = next(csv.reader(next_line, **kwargs))
+            except StopIteration:
+                # `readline` returns an empty line at the end of the output
+                break
+
+            yield dict(zip(header, values))
+
+
 def read_mdb(filepath, table=None, **kwargs):
     """Reads an MS Access file
 
@@ -702,30 +741,14 @@ def read_mdb(filepath, table=None, **kwargs):
             "this function"
         )
         yield
-        return
+        installed = False
     except CalledProcessError:
         raise TypeError(f"{filepath} is not readable by mdbtools")
+    else:
+        installed = True
 
-    sanitize = kwargs.pop("sanitize", None)
-    dedupe = kwargs.pop("dedupe", False)
-    table = table or check_output(args).splitlines()[0]
-    pkwargs = {"stdout": PIPE, "bufsize": 1, "universal_newlines": True}
-
-    # https://stackoverflow.com/a/2813530/408556
-    # https://stackoverflow.com/a/17698359/408556
-    with Popen(["mdb-export", filepath, table], **pkwargs).stdout as pipe:
-        first_line = StringIO(str(pipe.readline()))
-        names = next(csv.reader(first_line, **kwargs))
-        uscored = ft.underscorify(names) if sanitize else names
-        header = list(ft.dedupe(uscored) if dedupe else uscored)
-
-        for line in iter(pipe.readline, b""):
-            try:
-                next_line = StringIO(str(line))
-                values = next(csv.reader(next_line, **kwargs))
-                yield dict(zip(header, values))
-            except StopIteration:
-                return None
+    if installed:
+        yield from _read_mdb_table(filepath, table, args, **kwargs)
 
 
 def read_dbf(filepath, **kwargs):

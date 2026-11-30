@@ -98,7 +98,7 @@ def order_dict(content, order):
     return OrderedDict(sorted(content.items(), key=keyfunc))
 
 
-def to_bool(content, trues=None, falses=None, warn=False, **kwargs):
+def to_bool(content, trues=None, falses=None, warn=False, **_):
     """Formats strings into bool.
 
     Args:
@@ -157,7 +157,7 @@ def to_bool(content, trues=None, falses=None, warn=False, **kwargs):
     return value
 
 
-def to_int(content, thousand_sep=",", decimal_sep=".", warn=False, **kwargs):
+def to_int(content, thousand_sep=",", decimal_sep=".", warn=False, **_):
     """Formats strings into integers.
 
     Args:
@@ -208,7 +208,7 @@ def to_int(content, thousand_sep=",", decimal_sep=".", warn=False, **kwargs):
     return value
 
 
-def to_float(content, thousand_sep=",", decimal_sep=".", warn=False, **kwargs):
+def to_float(content, thousand_sep=",", decimal_sep=".", warn=False, **_):
     """Formats strings into floats.
 
     Args:
@@ -477,7 +477,7 @@ def to_date(content, date_format=None, warn=False, **kwargs):
     return value.strftime(date_format) if date_format else value
 
 
-def to_time(content, time_format=None, warn=False, **kwargs):
+def to_time(content, time_format=None, warn=False, **_):
     """Parses and formats strings into times.
 
     Args:

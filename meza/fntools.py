@@ -861,14 +861,14 @@ def add_ordinal(num):
     return "%i%s" % (num, end)
 
 
-def _fuzzy_match(needle, haystack, **kwargs):
+def _fuzzy_match(needle, haystack, **_):
     for n in needle:
         for h in haystack:
             if n in h.lower():
                 yield h
 
 
-def _exact_match(*args, **kwargs):
+def _exact_match(*args, **_):
     sets = ({i.lower() for i in arg} for arg in args)
     return iter(reduce(lambda x, y: x.intersection(y), sets))
 

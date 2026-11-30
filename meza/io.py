@@ -94,8 +94,8 @@ class IterStringIO(TextIOBase):
     """
 
     # pylint: disable=super-init-not-called
-    def __init__(self, iterable=None, bufsize=4096, decode=False, **kwargs):
-        """IterStringIO constructor
+    def __init__(self, iterable=None, bufsize=4096, decode=False, **_):
+        r"""IterStringIO constructor.
 
         Args:
             iterable (Seq[str]): Iterable of strings or bytes
@@ -511,8 +511,36 @@ def reopen(f, encoding):
     return decoded_f
 
 
-def _read_any(f, reader, args, pos=0, recursed=False, **kwargs):
-    """Helper func to read a file or filepath"""
+def _reread_any(
+    f: Any,
+    reader: Callable[..., Iterable[Any]],
+    err: Exception,
+    pos: int,
+    recursed: bool,
+    *args: Any,
+    **kwargs: Any,
+) -> Iterator[Any]:
+    """Re-reads a file (for after detecting its proper encoding)."""
+    encoding = kwargs.pop("encoding", None)
+
+    if not recursed:
+        bytes_error = isinstance(err, BytesError)
+        encoding = get_file_encoding(f, encoding=encoding, bytes_error=bytes_error)
+
+    if recursed or not encoding:
+        logger.error("Unable to detect proper file encoding")
+    else:
+        decoded_f = reopen(f, encoding)
+
+        try:
+            rkwargs = pr.merge([kwargs, {"pos": pos, "recursed": True}])
+            yield from _read_any(decoded_f, reader, *args, **rkwargs)
+        finally:
+            decoded_f.close()
+
+
+def _read_any(f, reader, *args, pos=0, recursed=False, **kwargs):
+    """Helper func to read a file or filepath."""
     last_row = kwargs.pop("last_row", None) or inf
 
     # https://github.com/jaraco/csv2ofx/commit/0560beb53d5db94506142298644a226b64c8a95f
@@ -538,26 +566,7 @@ def _read_any(f, reader, args, pos=0, recursed=False, **kwargs):
 
     except (UnicodeDecodeError, csvError, BytesError) as err:
         logger.warning(err)
-        encoding = kwargs.pop("encoding", None)
-        bytes_error = type(err).__name__ == "BytesError"
-
-        if not recursed:
-            ekwargs = {"encoding": encoding, "bytes_error": bytes_error}
-            encoding = get_file_encoding(f, **ekwargs)
-
-        if recursed or not encoding:
-            logger.error("Unable to detect proper file encoding")
-            return
-
-        decoded_f = reopen(f, encoding)
-
-        try:
-            rkwargs = pr.merge([kwargs, {"pos": pos, "recursed": True}])
-
-            for line in _read_any(decoded_f, reader, args, **rkwargs):
-                yield line
-        finally:
-            decoded_f.close()
+        yield from _reread_any(f, reader, err, pos, recursed, *args, **kwargs)
 
 
 def read_any(filepath, reader, mode="r", *args, **kwargs):
@@ -599,13 +608,13 @@ def read_any(filepath, reader, mode="r", *args, **kwargs):
         else:
             kwargs.pop("encoding", None)
 
-        for line in _read_any(filepath, reader, args, **kwargs):
+        for line in _read_any(filepath, reader, *args, **kwargs):
             yield remove_bom(line, BOM)
     else:
         encoding = None if "b" in mode else kwargs.pop("encoding", ENCODING)
 
         with open(filepath, mode, encoding=encoding) as f:
-            for line in _read_any(f, reader, args, **kwargs):
+            for line in _read_any(f, reader, *args, **kwargs):
                 yield remove_bom(line, BOM)
 
 
@@ -1179,8 +1188,8 @@ def sanitize_sheet(
 
 
 # pylint: disable=unused-argument
-def get_header(names, dedupe=False, sanitize=False, **kwargs):
-    """Generates a header row"""
+def get_header(names, dedupe=False, sanitize=False, **_):
+    """Generates a header row."""
     stripped = (name for name in names if name.strip())
     uscored = ft.underscorify(stripped) if sanitize else stripped
     return list(ft.dedupe(uscored) if dedupe else uscored)
@@ -1752,8 +1761,8 @@ def hash_file(filepath, algo="sha1", chunksize=0, verbose=False):
         True
     """
 
-    def writer(f, hasher, **kwargs):  # pylint: disable=W0613
-        """File writer"""
+    def writer(f, hasher, **_):  # pylint: disable=W0613
+        """File writer."""
         if chunksize:
             while True:
                 data = f.read(chunksize)

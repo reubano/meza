@@ -368,8 +368,47 @@ def remove_bom(row, bom):
     return bomless
 
 
-def get_encoding(filepath):
+def detect_encoding(f, verbose=False):
+    """Detects a file's encoding.
+
+    Args:
+        f (obj): The file like object to detect.
+
+    Kwargs:
+        verbose (bool): Log the detection result (default: False).
+
+    Returns:
+        dict: The encoding result
+
+    Examples:
+        >>> filepath = p.join(DATA_DIR, 'test.csv')
+        >>>
+        >>> with open(filepath, 'rb') as f:
+        ...     result = detect_encoding(f)
+        ...     result == {'confidence': 0.99, 'language': '', 'encoding': 'utf-8'}
+        True
     """
+    pos = f.tell()
+    detector = UniversalDetector()
+
+    for line in f:
+        detector.feed(line)
+
+        if detector.done:
+            break
+
+    detector.close()
+    f.seek(pos)
+
+    if verbose:
+        logger.debug("result %s", detector.result)
+
+    return detector.result
+
+
+def get_encoding(filepath):
+    """Detects the encoding of a file path.
+
     Examples:
         >>> get_encoding(p.join(DATA_DIR, 'utf16_big.csv')) == 'UTF-16'
         True
@@ -1574,44 +1613,6 @@ def reencode(f, fromenc=ENCODING, toenc=ENCODING, **kwargs):
         True
     """
     return Reencoder(f, fromenc, toenc, **kwargs)
-
-
-def detect_encoding(f, verbose=False):
-    """Detects a file's encoding.
-
-    Args:
-        f (obj): The file like object to detect.
-        verbose (Optional[bool]): The file open mode (default: False).
-        mode (Optional[str]): The file open mode (default: 'r').
-
-    Returns:
-        dict: The encoding result
-
-    Examples:
-        >>> filepath = p.join(DATA_DIR, 'test.csv')
-        >>>
-        >>> with open(filepath, 'rb') as f:
-        ...     result = detect_encoding(f)
-        ...     result == {
-        ...         'confidence': 0.99, 'language': '', 'encoding': 'utf-8'}
-        True
-    """
-    pos = f.tell()
-    detector = UniversalDetector()
-
-    for line in f:
-        detector.feed(line)
-
-        if detector.done:
-            break
-
-    detector.close()
-    f.seek(pos)
-
-    if verbose:
-        logger.debug("result %s", detector.result)
-
-    return detector.result
 
 
 def get_reader(extension):

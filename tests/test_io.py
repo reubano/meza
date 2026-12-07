@@ -633,6 +633,12 @@ class TestInput:
         """Test reading an html table without rows."""
         assert [] == list(io.read_html(StringIO("<table></table>")))
 
+    def test_csv_empty(self) -> None:
+        """Test reading CSV files with no rows available."""
+        assert [] == list(io.read_csv(StringIO("")))
+        assert [] == list(io.read_csv(StringIO("a,b\n1,2\n"), first_row=5))
+        assert [] == list(io.read_tsv(StringIO("")))
+
     def test_mdb(self, monkeypatch: pytest.MonkeyPatch) -> None:
         """Test reading an mdb table via (faked) mdbtools."""
 

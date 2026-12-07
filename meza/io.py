@@ -922,33 +922,41 @@ def read_csv(filepath, mode="r", **kwargs):
         custom_header = kwargs.pop("custom_header", None)
 
         # position file pointer at the first row
-        [next(f) for _ in range(first_row)]
+        for _ in range(first_row):
+            if next(f, None) is None:
+                break
 
-        first_line = StringIO(str(next(f)))
-        names = next(csv.reader(first_line, **kwargs))
+        first_line = next(f, None)
+        if first_line is None:
+            records = iter([])
+        else:
+            first_line = StringIO(str(first_line))
+            names = next(csv.reader(first_line, **kwargs))
 
-        if has_header or custom_header:
-            names = custom_header if custom_header else names
-            stripped = (name for name in names if name.strip())
-            uscored = ft.underscorify(stripped) if sanitize else stripped
-            header = list(ft.dedupe(uscored) if dedupe else uscored)
+            if has_header or custom_header:
+                names = custom_header if custom_header else names
+                stripped = (name for name in names if name.strip())
+                uscored = ft.underscorify(stripped) if sanitize else stripped
+                header = list(ft.dedupe(uscored) if dedupe else uscored)
 
-        if not has_header:
-            # reposition file pointer at the first row
-            try:
-                f.seek(0)
-            except AttributeError:
-                msg = "Non seekable files must have either a specified or"
-                msg += "custom header."
-                logger.error(msg)
-                raise
+            if not has_header:
+                # reposition file pointer at the first row
+                try:
+                    f.seek(0)
+                except AttributeError:
+                    msg = "Non seekable files must have either a specified or"
+                    msg += "custom header."
+                    logger.error(msg)
+                    raise
 
-            [next(f) for _ in range(first_row)]
+                [next(f) for _ in range(first_row)]
 
-        if not (has_header or custom_header):
-            header = ["column_%i" % (n + 1) for n in range(len(names))]
+            if not (has_header or custom_header):
+                header = ["column_%i" % (n + 1) for n in range(len(names))]
 
-        return _read_csv(f, header, False, first_col=first_col, **kwargs)
+            records = _read_csv(f, header, False, first_col=first_col, **kwargs)
+
+        return records
 
     return read_any(filepath, reader, mode, **kwargs)
 

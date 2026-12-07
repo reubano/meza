@@ -201,3 +201,12 @@ class TestIterStringIO:
         assert kw.one == 1
         assert kw["two"] == 2
         assert dict(kw) == {"one": 1, "two": 2}
+
+    def test_objectify_len(self):
+        kwargs = {"one": "1", "two": "2", "three": "3"}
+        kw = ft.Objectify(kwargs)
+        assert len(kw) == 3
+
+    def test_objectify_len_empty(self):
+        kw = ft.Objectify({})
+        assert len(kw) == 0

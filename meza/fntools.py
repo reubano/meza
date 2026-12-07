@@ -191,6 +191,9 @@ class Objectify:
     def __iter__(self):
         return iter(self.data)
 
+    def __len__(self):
+        return len(self.data)
+
     def iteritems(self):
         return iter(self.items())
 

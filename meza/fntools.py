@@ -790,8 +790,14 @@ def afterish(content, separator=","):
         0
         >>> afterish('1,001€')
         3
+        >>> afterish('0,50')
+        2
+        >>> afterish('1.234.567,89', '.')
+        3
     """
-    numeric = is_numeric(content)
+    # Accept both conventions: with the default separators, `0,50` strips to
+    # `050` and `1.234.567,89` to `1.234.56789`, neither of which is numeric.
+    numeric = is_numeric(content) or is_numeric(content, ".", ",")
 
     if numeric and separator in content:
         pos = content.rfind(separator) + 1
@@ -831,6 +837,12 @@ def get_separators(content):
         >>> (s['thousand_sep'], s['decimal_sep']) == ('.', ',')
         True
         >>> s = get_separators('1.234,56')
+        >>> (s['thousand_sep'], s['decimal_sep']) == ('.', ',')
+        True
+        >>> s = get_separators('0,50')
+        >>> (s['thousand_sep'], s['decimal_sep']) == ('.', ',')
+        True
+        >>> s = get_separators('1.234.567,89')
         >>> (s['thousand_sep'], s['decimal_sep']) == ('.', ',')
         True
 

@@ -5,12 +5,13 @@ import itertools as it
 import requests
 import responses
 
+from decimal import Decimal
 from io import StringIO
 from operator import itemgetter
 
 import pytest
 
-from meza import fntools as ft, io, stats
+from meza import convert as cv, fntools as ft, io, stats
 
 
 def setup_module():
@@ -94,6 +95,21 @@ class TestIterStringIO:
 
         with pytest.raises(ValueError):
             ft.get_separators("spam")
+
+    def test_get_separators_european(self):
+        expected = {"thousand_sep": ".", "decimal_sep": ","}
+
+        # amounts below 1 and with several thousands separators
+        for content in ("0,50", "0,05", "€0,99", "1.234.567,89", "12.345.678"):
+            assert expected == ft.get_separators(content), content
+
+        assert Decimal("0.50") == cv.to_decimal("0,50", **expected)
+        assert Decimal("1234567.89") == cv.to_decimal("1.234.567,89", **expected)
+
+    def test_afterish_european(self):
+        assert 2 == ft.afterish("0,50")
+        assert 3 == ft.afterish("1.234.567,89", ".")
+        assert 2 == ft.afterish("1.234.567,89")
 
     def test_fill(self):
         content = "column_a,column_b,column_c\n"

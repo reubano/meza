@@ -281,6 +281,8 @@ def to_decimal(content, thousand_sep=",", decimal_sep=".", **kwargs):
         Decimal('2123.45')
         >>> to_decimal('2.123,45', thousand_sep='.', decimal_sep=',')
         Decimal('2123.45')
+        >>> to_decimal('0,50', thousand_sep='.', decimal_sep=',')
+        Decimal('0.50')
         >>> to_decimal('1.554')
         Decimal('1.55')
         >>> to_decimal('1.555')
@@ -298,7 +300,7 @@ def to_decimal(content, thousand_sep=",", decimal_sep=".", **kwargs):
     Returns:
         decimal
     """
-    if ft.is_numeric(content):
+    if ft.is_numeric(content, thousand_sep, decimal_sep):
         decimalized = Decimal(ft.strip(content, thousand_sep, decimal_sep))
     elif kwargs.get("warn"):
         raise ValueError(f"Invalid numeric value: `{content}`.")

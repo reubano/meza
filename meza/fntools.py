@@ -29,7 +29,6 @@ import operator
 import time
 
 from functools import partial, reduce
-from collections import defaultdict
 from json import JSONEncoder
 from os import path as p
 from itertools import zip_longest, filterfalse
@@ -331,6 +330,8 @@ def get_dtype(_type, dialect="array"):
 def dedupe(content):
     """Deduplicates elements of an array.
 
+    Names are assigned from left to right, skipping suffixes already in use.
+
     Args:
         content (Iter[str]): the content to dedupe
 
@@ -341,12 +342,16 @@ def dedupe(content):
         >>> list(dedupe(['field', 'field', 'field'])) == ['field', 'field_2', 'field_3']
         True
     """
-    seen = defaultdict(int)
+    next_suffix = {}
 
-    for f in content:
-        new_field = "%s_%i" % (f, seen[f] + 1) if f in seen else f
-        seen[f] += 1
-        yield new_field
+    for field in content:
+        name = field
+        while name in next_suffix:
+            name = f"{field}_{next_suffix[field]}"
+            next_suffix[field] += 1
+
+        next_suffix[name] = 2
+        yield name
 
 
 def mreplace(content, replacements):

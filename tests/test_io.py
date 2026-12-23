@@ -500,6 +500,21 @@ class TestInput:
             records = io.read_xls(fobj, sanitize=True, sheet=0)
             assert self.sheet0 == next(records)
 
+    @pytest.mark.parametrize(
+        "header, expected",
+        [
+            ("id,id_2,id,id", ["id", "id_2", "id_3", "id_4"]),
+            ("id,id,id_2,id", ["id", "id_2", "id_2_2", "id_3"]),
+            ("id,id_3,id,id", ["id", "id_3", "id_2", "id_4"]),
+        ],
+    )
+    def test_csv_dedupe_preserves_all_columns(self, header, expected):
+        stream = StringIO(f"{header}\n1,2,3,4\n")
+        row = next(io.read_csv(stream, dedupe=True))
+        assert isinstance(row, dict)
+        assert list(row) == expected
+        assert list(row.values()) == ["1", "2", "3", "4"]
+
     def test_csv(self):
         """Test for reading csv files."""
         filepath = p.join(io.DATA_DIR, "no_header_row.csv")

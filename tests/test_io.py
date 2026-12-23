@@ -56,6 +56,19 @@ class TestIterStringIO:
         self.text = io.IterStringIO("line one\nline two\nline three\n")
         self.ints = io.IterStringIO("0123456789", 5)
 
+    @pytest.mark.parametrize("method", ["read", "readline"])
+    @pytest.mark.parametrize("decode", [True, False])
+    def test_zero_length_read(self, method, decode):
+        """A zero-length read leaves the stream untouched, even at EOF."""
+        stream = io.IterStringIO(iter("abc\nxyz"), decode=decode)
+        read = getattr(stream, method)
+        empty = "" if decode else b""
+        assert read(0) == empty
+        assert stream.tell() == 0
+        assert stream.read(3) == ("abc" if decode else b"abc")
+        stream.read()
+        assert read(0) == empty
+
     def test_lines(self):
         """Test for reading lines."""
         assert bytearray(b"Hello") == self.phrase.read(5)

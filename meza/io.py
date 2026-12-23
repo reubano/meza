@@ -137,7 +137,7 @@ class IterStringIO(TextIOBase):
 
     def _read(self, iterable, num=None, newline=True):
         """Helper method used to read content."""
-        content = it.islice(iterable, num) if num else iterable
+        content = it.islice(iterable, num) if num is not None else iterable
 
         byte = ft.byte(content)
         self.last.extend(byte)
@@ -159,7 +159,7 @@ class IterStringIO(TextIOBase):
 
     def readline(self, num=None):
         """Reads a line of content."""
-        return self._read(next(self.lines), num)
+        return self.read(0) if num == 0 else self._read(next(self.lines), num)
 
     def readlines(self):
         """Reads all the lines of content."""

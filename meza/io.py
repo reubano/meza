@@ -18,11 +18,12 @@ Examples:
 from __future__ import annotations
 
 import itertools as it
-import sys
 import hashlib
-import sqlite3
 import json
 import os
+import re
+import sqlite3
+import sys
 import warnings
 
 from os import PathLike, path as p
@@ -33,7 +34,7 @@ from subprocess import check_output, check_call, Popen, PIPE, CalledProcessError
 from http import client
 from csv import Error as csvError
 from functools import partial
-from codecs import iterdecode, iterencode, StreamReader
+from codecs import getincrementalencoder, iterdecode, StreamReader
 from itertools import zip_longest
 from math import inf
 from typing import IO, Any, Union, cast
@@ -191,6 +192,44 @@ class IterStringIO(TextIOBase):
         return self.pos
 
 
+_LINE_RE = re.compile(r"[^\r\n]*(?:\r\n|\n|\r)")
+
+
+def _decode_stream(f, fromenc):
+    """Yield decoded text chunks from a binary or text iterable."""
+    it_f = iter(f)
+    first = next(it_f, None)
+
+    if first is not None:
+        chained = it.chain([first], it_f)
+        source = iterdecode(chained, fromenc) if isinstance(first, bytes) else chained
+        yield from source
+
+
+def _iter_decoded_lines(f, fromenc, strip_bom):
+    """Decode chunks from a stream and yield lines with their original endings."""
+    pending = ""
+
+    for chunk in _decode_stream(f, fromenc):
+        if strip_bom and chunk:
+            strip_bom = False
+            chunk = chunk[len(BOM) :] if chunk.startswith(BOM) else chunk
+
+        buf = pending + chunk
+        trailing_cr = buf.endswith("\r")
+        body = buf[:-1] if trailing_cr else buf
+        pos = 0
+
+        for match in _LINE_RE.finditer(body):
+            yield match.group(0)
+            pos = match.end()
+
+        pending = body[pos:] + ("\r" if trailing_cr else "")
+
+    if pending:
+        yield pending
+
+
 class Reencoder(StreamReader):
     """Recodes a file like object from one encoding to another."""
 
@@ -203,7 +242,7 @@ class Reencoder(StreamReader):
         Kwargs:
             fromenc (str): The input encoding.
             toenc (str): The output encoding.
-            remove_BOM (bool): Remove Byte Order Marker (default: True)
+            remove_BOM (bool): Remove Byte Order Marker (default: False)
             decode (bool): Decode the text into a string (default: False)
 
         Examples:
@@ -230,64 +269,83 @@ class Reencoder(StreamReader):
             True
             True
         """
+        self._source = f
         self.fileno = f.fileno
-        first_line = next(f)
-        bytes_mode = isinstance(first_line, bytes)
-        decode = kwargs.get("decode")
-        rencode = not decode
+        decode = bool(kwargs.get("decode"))
+        self.binary = not decode
+        self._encoder = None if decode else getincrementalencoder(toenc)()
+        self._buf = ""
+        self._lines = _iter_decoded_lines(f, fromenc, bool(kwargs.get("remove_BOM")))
+        self.stream = cast(Any, self._lines)
 
-        if kwargs.get("remove_BOM"):
-            strip = BOM.encode(fromenc) if bytes_mode else BOM
-            first_line = first_line.lstrip(strip)
+    def _encode(self, text, final=False):
+        return (
+            text if self._encoder is None else self._encoder.encode(text, final=final)
+        )
 
-        chained = it.chain([first_line], f)
-
-        if bytes_mode:
-            decoded = iterdecode(chained, fromenc)
-            self.binary = rencode
-            proper_newline = first_line.endswith("\n".encode(fromenc))
+    def _take_line(self):
+        if self._buf:
+            line = self._buf
+            self._buf = ""
         else:
-            decoded = chained
-            self.binary = bytes_mode or rencode
-            proper_newline = first_line.endswith("\n")
+            line = next(self._lines, "")
 
-        stream = iterencode(decoded, toenc) if rencode else decoded
+        return line
 
-        if proper_newline:
-            self.join_char = b"" if self.binary else ""
-            self.stream = stream
-        else:
-            # TODO: make sure the read methods are consistent with
-            #       proper_newline, e.g., `keepends`.
-            #
-            # since the newline isn't recognized, `stream` just contains
-            # one (very long) line. we pass in this line to iterate over the
-            # chars
-            groups = groupby_line(next(stream))
+    def __next__(self) -> Any:
+        line = self._take_line()
 
-            if self.binary:
-                self.join_char = os.linesep.encode(fromenc)
-            else:
-                self.join_char = os.linesep
+        if not line:
+            raise StopIteration
 
-            self.stream = (self.join_char.join(g) for k, g in groups if k)
-
-    def __next__(self):
-        return next(self.stream)
+        return self._encode(line)
 
     def __iter__(self):
         return self
 
     def read(self, n=None):
-        stream = it.islice(self.stream, n) if n else self.stream
-        return self.join_char.join(stream)
+        if n is None or n < 0:
+            text = self._buf + "".join(self._lines)
+            self._buf = ""
+            final = True
+        elif n == 0:
+            text = ""
+            final = False
+        else:
+            while len(self._buf) < n:
+                chunk = next(self._lines, "")
+
+                if not chunk:
+                    break
+
+                self._buf += chunk
+
+            text = self._buf[:n]
+            self._buf = self._buf[n:]
+            final = False
+
+        return self._encode(text, final=final)
 
     def readline(self, n=None, keepends=True):
-        line = next(self.stream)
-        return line if keepends else line.rstrip()
+        line = self._take_line()
+
+        if n is not None and n >= 0 and len(line) > n:
+            self._buf = line[n:]
+            line = line[:n]
+
+        if not keepends:
+            line = line.rstrip("\r\n")
+
+        return self._encode(line)
 
     def readlines(self, sizehint=None):
-        return list(self.stream)
+        return list(self)
+
+    def close(self):
+        self._source.close()
+
+    def __exit__(self, *args):
+        self.close()
 
     def tell(self):
         pass
@@ -1808,7 +1866,7 @@ def reencode(f, fromenc=ENCODING, toenc=ENCODING, **kwargs):
     Kwargs:
         fromenc (str): The input encoding.
         toenc (str): The output encoding (default: ENCODING).
-        remove_BOM (bool): Remove Byte Order Marker (default: True)
+        remove_BOM (bool): Remove Byte Order Marker (default: False)
         kwargs (Any): Keyword arguments passed to `Reencoder`.
 
     Returns:

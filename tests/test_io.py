@@ -108,6 +108,107 @@ class TestIterStringIO:
         assert bytearray(b"2") == self.ints.read(1)
 
 
+class TestReencoder:
+    """Unit tests for Reencoder."""
+
+    @pytest.mark.parametrize(
+        ("content", "fromenc", "decode", "expected"),
+        [
+            (b"hi\n", "latin-1", True, "hi\n"),
+            ("\ufeffhi\n".encode(), "utf-8", True, "hi\n"),
+            ("a\n".encode("utf-16"), "utf-16", True, "a\n"),
+            ("\ufeffa\nb\n".encode("utf-16-le"), "utf-16-le", True, "a\nb\n"),
+            ("\ufeffa\nb\n".encode("utf-16-le"), "utf-16-le", False, b"a\nb\n"),
+            ("\ufeffa\nb\n".encode("utf-16-be"), "utf-16-be", True, "a\nb\n"),
+        ],
+    )
+    def test_remove_bom(
+        self,
+        content: bytes,
+        fromenc: str,
+        decode: bool,
+        expected: str | bytes,
+    ) -> None:
+        """Test removing the BOM while reencoding."""
+        reenc = io.Reencoder(BytesIO(content), fromenc, remove_BOM=True, decode=decode)
+        assert expected == reenc.read()
+
+    def test_lines_and_chunk_boundaries(self) -> None:
+        """Test reading lines across encoding and CRLF chunk boundaries."""
+        f = BytesIO("a\nb\n".encode("utf-16-le"))
+        assert [b"a\n", b"b\n"] == io.Reencoder(f, "utf-16-le").readlines()
+
+        f = BytesIO(b"a\rb\r\nc")
+        assert ["a\r", "b\r\n", "c"] == list(io.Reencoder(f, decode=True))
+
+        class ChunkedStream:
+            def __init__(self, chunks: list[str]) -> None:
+                self._it = iter(chunks)
+                self.closed = False
+
+            def __iter__(self) -> ChunkedStream:
+                return self
+
+            def __next__(self) -> str:
+                return next(self._it)
+
+            def fileno(self) -> int:
+                raise io.UnsupportedOperation
+
+            def close(self) -> None:
+                self.closed = True
+
+        reenc = io.Reencoder(ChunkedStream(["a\r", "\nb\r", "c"]), decode=True)
+        assert ["a\r\n", "b\r", "c"] == list(reenc)
+
+    def test_read_size_and_readline(self) -> None:
+        """Test character-based read(n), readline(n), and EOF handling."""
+        reenc = io.Reencoder(BytesIO(b"abc\ndef\n"), decode=True)
+        assert "ab" == reenc.read(2)
+        assert "c\n" == reenc.readline()
+        assert "de" == reenc.readline(2)
+        assert ["f\n"] == list(reenc)
+        assert "" == reenc.read()
+        assert "" == reenc.readline()
+
+    def test_empty_input(self) -> None:
+        """Test empty streams return empty values without error."""
+        reenc = io.Reencoder(BytesIO(b""), decode=True)
+        assert "" == reenc.read()
+        assert "" == reenc.readline()
+        assert [] == io.Reencoder(BytesIO(b"")).readlines()
+
+    def test_incremental_output_encoding_single_bom(self) -> None:
+        """Test BOM-writing output codecs emit only one BOM."""
+        reenc = io.Reencoder(BytesIO(b"a\nb\n"), "utf-8", "utf-16")
+        chunks = [cast(bytes, chunk) for chunk in reenc]
+        joined = b"".join(chunks)
+        assert joined.decode("utf-16") == "a\nb\n"
+        bom_count = joined.count("\ufeff".encode("utf-16-le")) + joined.count(
+            "\ufeff".encode("utf-16-be")
+        )
+        assert bom_count == 1
+
+    def test_close(self) -> None:
+        """Test that closing a Reencoder closes its underlying source."""
+        f = BytesIO(b"x\n")
+        io.Reencoder(f).close()
+        assert f.closed
+
+        f = BytesIO(b"x\n")
+
+        with io.Reencoder(f):
+            pass
+
+        assert f.closed
+
+    def test_read_csv(self) -> None:
+        """Test reading CSV records from a Reencoder."""
+        f = BytesIO("\ufeffa,b\n1,ʤ\n".encode())
+        reenc = io.reencode(f, remove_BOM=True, decode=True)
+        assert [{"a": "1", "b": "ʤ"}] == list(io.read_csv(reenc))
+
+
 class TestUnicodeReader:
     """Unit tests for unicode support."""
 
@@ -780,7 +881,7 @@ class TestInput:
             utf8_f = io.reencode(f, remove_BOM=True)
             assert b"a,b,c" == next(utf8_f).strip()
             assert b"1,2,3" == next(utf8_f).strip()
-            assert "4,5,ʤ" == next(utf8_f).decode("utf-8")
+            assert "4,5,ʤ".encode() == next(utf8_f)
 
     @pytest.mark.parametrize("linesep", ["\n", "\r\n"])
     @pytest.mark.parametrize("binary", [False, True])

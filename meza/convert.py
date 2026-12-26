@@ -1101,27 +1101,22 @@ def records2geojson(records, **kwargs):
 
     subresults = gen_subresults(records, kw)
     features = list(gen_features(subresults, kw))
-    coords = [f["geometry"]["coordinates"] for f in features]
-    get_lon = lambda x: map(itemgetter(0), x)
-    get_lat = lambda x: map(itemgetter(1), x)
+    lons, lats = set(), set()
 
-    try:
-        chained = (it.chain.from_iterable(map(get_lon, c)) for c in coords)
-        lons = set(it.chain.from_iterable(chained))
-    except TypeError:
-        try:
-            lons = set(it.chain.from_iterable(map(get_lon, coords)))
-        except TypeError:
-            # it's a point
-            lons = set(get_lon(coords))
-            lats = set(get_lat(coords))
-        else:
-            # it's a line
-            lats = set(it.chain.from_iterable(map(get_lat, coords)))
-    else:
-        # it's a polygon
-        chained = (it.chain.from_iterable(map(get_lat, c)) for c in coords)
-        lats = set(it.chain.from_iterable(chained))
+    for feature in features:
+        geometry = feature["geometry"]
+        coords = geometry["coordinates"]
+
+        if geometry["type"] == "Point":
+            points = [coords]
+        elif geometry["type"] == "LineString":
+            points = coords
+        else:  # Polygon
+            points = it.chain.from_iterable(coords)
+
+        for lon, lat in points:
+            lons.add(lon)
+            lats.add(lat)
 
     if kw.sort_keys:
         crs = order_dict(crs, ["type", "properties"])

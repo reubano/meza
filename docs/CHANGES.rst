@@ -1,6 +1,15 @@
 Changelog
 =========
 
+Unreleased
+----------
+
+Fixes
+^^^^^
+
+- ``records2geojson`` can now write a collection containing a mix of points,
+  lines and polygons.
+
 v0.48.2 (2026-11-30)
 --------------------
 

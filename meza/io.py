@@ -279,9 +279,11 @@ class Reencoder(StreamReader):
         self.stream = cast(Any, self._lines)
 
     def _encode(self, text, final=False):
-        return (
-            text if self._encoder is None else self._encoder.encode(text, final=final)
-        )
+        if self._encoder is not None:
+            # a BOM-writing encoder would turn empty text into a lone BOM
+            text = self._encoder.encode(text, final=final) if text else b""
+
+        return text
 
     def _take_line(self):
         if self._buf:

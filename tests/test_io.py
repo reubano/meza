@@ -177,6 +177,8 @@ class TestReencoder:
         assert "" == reenc.read()
         assert "" == reenc.readline()
         assert [] == io.Reencoder(BytesIO(b"")).readlines()
+        assert b"" == io.Reencoder(BytesIO(b""), toenc="utf-16").read()
+        assert b"" == io.Reencoder(BytesIO(b""), toenc="utf-16").readline()
 
     def test_incremental_output_encoding_single_bom(self) -> None:
         """Test BOM-writing output codecs emit only one BOM."""

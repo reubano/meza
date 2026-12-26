@@ -10,7 +10,7 @@ import sys
 import warnings
 
 from os import path as p
-from json import loads
+from json import dumps, loads
 from tempfile import TemporaryFile
 from io import StringIO, BytesIO
 from decimal import Decimal
@@ -925,6 +925,23 @@ class TestGeoJSON:
                     assert 2 == len(geometry["coordinates"][0])
                 elif geometry["type"] == "Polygon":
                     assert 2 == len(geometry["coordinates"][0][0])
+
+    def test_mixed_geojson_bounds(self):
+        """Include every geometry in the bounding box of a mixed collection."""
+        geometries = [
+            {"type": "Point", "coordinates": [-8, 2]},
+            {"type": "LineString", "coordinates": [[1, 0], [4, -3]]},
+            {"type": "Polygon", "coordinates": [[[0, 0], [7, 0], [0, 5], [0, 0]]]},
+        ]
+        features = [
+            {"type": "Feature", "id": i, "geometry": geom, "properties": {}}
+            for i, geom in enumerate(geometries)
+        ]
+        source = StringIO(dumps({"type": "FeatureCollection", "features": features}))
+        result = loads(cv.records2geojson(io.read_geojson(source)).read())
+
+        assert result["bbox"] == [-8, -3, 7, 5]
+        assert [f["geometry"] for f in result["features"]] == geometries
 
     def test_geojson_with_crs(self):
         """Test for reading GeoJSON files with CRS."""

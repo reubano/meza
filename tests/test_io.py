@@ -107,6 +107,46 @@ class TestIterStringIO:
         self.ints.seek(0)
         assert bytearray(b"2") == self.ints.read(1)
 
+    def test_bytes(self) -> None:
+        """Test reading the remaining content with `bytes`."""
+        assert b"Hello" == self.phrase.read(5)
+        assert b" World" == bytes(self.phrase)
+        assert b"" == bytes(self.phrase)
+        assert 11 == self.phrase.tell()
+
+        assert b"" == bytes(io.IterStringIO())
+        assert b"line one\nline two\nline three\n" == bytes(self.text)
+
+        decoded = io.IterStringIO(iter("Iñtër"), decode=True)
+        assert "Iñtër".encode() == bytes(decoded)
+
+        self.ints.seek(0)
+        assert b"0123456789" == bytes(self.ints)
+
+    @pytest.mark.skipif(sys.version_info < (3, 12), reason="needs PEP 688")
+    def test_memoryview(self) -> None:
+        """Test reading the remaining content with `memoryview`."""
+        assert b"Hello" == self.phrase.read(5)
+        mv = memoryview(self.phrase)
+        assert mv.readonly
+        assert b" World" == mv.tobytes()
+        assert b"" == memoryview(self.phrase).tobytes()
+
+        assert b"" == memoryview(io.IterStringIO()).tobytes()
+
+        decoded = io.IterStringIO(iter("Iñtër"), decode=True)
+        assert "Iñtër".encode() == memoryview(decoded).tobytes()
+
+        fresh = io.IterStringIO(iter(["ab", "c"]))
+        assert bytearray(b"abc") == bytearray(fresh)
+
+        mv_ro = memoryview(io.IterStringIO(iter("ab")))
+        with pytest.raises(TypeError):
+            mv_ro[0] = ord("x")
+
+        # Confirm __bytes__ and __buffer__ do not alter existing io.write path.
+        assert 5 == io.write(StringIO(), io.IterStringIO(iter("Hello")))
+
 
 class TestUnicodeReader:
     """Unit tests for unicode support."""

@@ -128,6 +128,15 @@ class IterStringIO(TextIOBase):
     def __iter__(self):
         return self
 
+    def __bytes__(self) -> bytes:
+        """Reads the remaining content as bytes."""
+        content = self.read()
+        return content.encode(ENCODING) if isinstance(content, str) else content
+
+    def __buffer__(self, flags: int) -> memoryview:
+        """Reads the remaining content into a buffer (Python 3.12+)."""
+        return memoryview(bytes(self))
+
     @property
     def lines(self):
         """Reads all the lines of content."""

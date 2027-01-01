@@ -1040,24 +1040,29 @@ def grep(records, rules, fields=None, any_match=False, inverse=False):
         >>> next(grep(records, rules, ['name']))['name'] == 'jane'
         True
     """
+    # Rules and field names may be iterators. Reuse them across records.
+    fields = tuple(fields) if fields is not None else None
+    checks = [
+        (rule["pattern"], tuple(rule["fields"]) if "fields" in rule else None)
+        for rule in rules
+    ]
+    combine = any if any_match else all
+
+    def matches(pattern, value):
+        try:
+            result = pattern.match(value)
+        except AttributeError:
+            result = pattern(value) if callable(pattern) else pattern in value
+
+        return result
 
     def predicate(record):
-        def_fields = fields or record.keys()
-        passed = not any_match
-
-        for rule in rules:
-            for field in rule.get("fields", def_fields):
-                value = record[field]
-                p = rule["pattern"]
-
-                try:
-                    passed = p.match(value)
-                except AttributeError:
-                    passed = p(value) if callable(p) else p in value
-
-                if (any_match and passed) or not (any_match or passed):
-                    break
-
+        default_fields = fields or record.keys()
+        passed = combine(
+            matches(pattern, record[field])
+            for pattern, selected in checks
+            for field in (default_fields if selected is None else selected)
+        )
         return not passed if inverse else passed
 
     return filter(predicate, records)

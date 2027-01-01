@@ -281,6 +281,37 @@ class Test:
         """Test grep when there are no rules or fields to check."""
         assert expected == list(pr.grep(records, rules, any_match=any_match))
 
+    @pytest.mark.parametrize("any_match", [False, True])
+    @pytest.mark.parametrize("inverse", [False, True])
+    def test_grep_multiple_rules(self, any_match: bool, inverse: bool) -> None:
+        """Every rule contributes to the result, regardless of rule order."""
+        records = [
+            {"name": "rob", "day": 1},
+            {"name": "rob", "day": 2},
+            {"name": "jane", "day": 1},
+            {"name": "jane", "day": 2},
+        ]
+        rules = [
+            {"fields": ["name"], "pattern": "rob"},
+            {"fields": ["day"], "pattern": partial(eq, 1)},
+        ]
+        matched = records[:3] if any_match else records[:1]
+        expected = [r for r in records if (r in matched) != inverse]
+        for ordered in (rules, rules[::-1]):
+            result = pr.grep(records, ordered, any_match=any_match, inverse=inverse)
+            assert list(result) == expected
+
+    def test_grep_reuses_rule_and_field_iterators(self) -> None:
+        """One-shot iterators should apply to every record."""
+        records = [
+            {"name": "jane", "color": "red"},
+            {"name": "rob", "color": "blue"},
+            {"name": "rob", "color": "red"},
+        ]
+        rules = iter([{"fields": iter(["name"]), "pattern": "rob"}, {"pattern": "red"}])
+        result = pr.grep(records, rules, fields=iter(["color"]))
+        assert list(result) == [records[2]]
+
     def test_pivot(self):
         records = [
             {"A": "foo", "B": "one", "C": "small", "D": 1},

@@ -266,7 +266,9 @@ def gen_types(tally):
         yield {"id": field, "type": _type}
 
 
-def detect_types(records, min_conf=0.95, hweight=6, max_iter=100):
+def detect_types(
+    records, min_conf=0.95, hweight=6, max_iter=100, *, preserve_decimal_point=False
+):
     """Detects record types.
 
     Selects the first type which reaches the minimum confidence level (based on number
@@ -292,6 +294,8 @@ def detect_types(records, min_conf=0.95, hweight=6, max_iter=100):
             - detect_types(records, 0.95, 7)['count'] == 11
 
         max_iter (int): maximum number of iterations to perform (default: 100)
+        preserve_decimal_point (bool): Infer integer-valued strings containing
+            a decimal point, such as "1.00", as floats (default: False).
 
     Returns:
         tuple(Iter[dict], dict): Tuple of records and the result
@@ -350,6 +354,10 @@ def detect_types(records, min_conf=0.95, hweight=6, max_iter=100):
 
         # now guess using the values
         for t in tt.guess_type_by_value(record):
+            if preserve_decimal_point and t["type"] == "int":
+                value = record[t["id"]]
+                if isinstance(value, str) and "." in value:
+                    t["type"] = "float"
             try:
                 tally[t["id"]][t["type"]] += 1
             except KeyError:

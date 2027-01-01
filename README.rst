@@ -110,6 +110,12 @@ data back to a new file.
     >>> {t['id']: t['type'] for t in result['types']}
     {'col1': 'text', 'col2': 'date', 'col3': 'int'}
 
+    # Preserve the decimal point when a sample has only whole amounts.
+    >>> amounts = [{"amount": "1.00"}] * 20
+    >>> _, info = pr.detect_types(amounts, preserve_decimal_point=True)
+    >>> info['types']
+    [{'id': 'amount', 'type': 'float'}]
+
     # Now type cast the records. Note: most `meza.process` functions return
     # generators, so lets wrap the result in a list to view the data
     >>> casted = list(pr.type_cast(records, result['types']))

@@ -77,6 +77,23 @@ class Test:
         assert Decimal("0.87") == result["confidence"]
         assert not result["accurate"]
 
+    def test_detect_types_preserve_decimal_point(self):
+        rows = [
+            {"amount": value, "count": "42", "code": "001", "name": "a.b"}
+            for value in ("0.0", "1.0", "10.00") * 6
+        ]
+        _, original = pr.detect_types(rows)
+        assert original["types"][0] == {"id": "amount", "type": "int"}
+
+        records, result = pr.detect_types(iter(rows), preserve_decimal_point=True)
+        assert {t["id"]: t["type"] for t in result["types"]} == {
+            "amount": "float",
+            "count": "int",
+            "code": "text",
+            "name": "text",
+        }
+        assert list(records) == rows
+
     def test_detect_types_empty(self) -> None:
         """Test detecting types of empty records."""
         records, result = pr.detect_types([])
